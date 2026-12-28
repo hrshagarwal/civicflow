@@ -7,6 +7,7 @@ import { Near } from "./HeapList";
 import Icon from "./Icon";
 
 type Props = {
+  editable?: boolean;
   t: Strings;
   ranked: Scored[];
   plan: ReturnType<typeof planShift>;
@@ -19,7 +20,7 @@ type Props = {
   onSelect: (id: string) => void;
 };
 
-export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, onCapacity, weights, onWeights, onSelect }: Props) {
+export default function ShiftPlan({ editable = true, t, ranked, plan, limit, onLimit, capacity, onCapacity, weights, onWeights, onSelect }: Props) {
   const { best, nearest, priority, skipped } = plan;
   const rankOf = (h: Scored) => ranked.findIndex((r) => r.id === h.id) + 1;
   const rules = [[t.nearestFirst, nearest], [t.highestFirst, priority]] as const;
@@ -36,8 +37,10 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
         {best.stops.some((h) => h.demo) && <DemoTag t={t} />}
       </h2>
 
+      <fieldset disabled={!editable}>
       <Slider id="limit" label={t.limit} text={t.km(limit)} min={1} max={15} step={0.5} value={limit} onChange={onLimit} />
       <Slider id="capacity" label={t.capacity} text={t.m3(capacity)} min={1} max={15} step={0.5} value={capacity} onChange={onCapacity} />
+      </fieldset>
 
       {ranked.length > MAX_STOPS && <p className="mb-2 text-sm text-note">{t.topOnly(MAX_STOPS, ranked.length)}</p>}
 
@@ -106,6 +109,7 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
         </Fold>
       )}
 
+      <fieldset disabled={!editable}>
       <Fold title={t.weightsTitle}>
         <p className="mb-3 text-soft">{t.weightsNote}</p>
         {REASONS.map((k) => (
@@ -116,6 +120,7 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
         <p className="mt-3">{t.levelsNote(PRIORITY.high, PRIORITY.medium)}</p>
         <p className="mt-2 text-soft">{t.howNote} {t.loadNote(LOAD_M3)}</p>
       </Fold>
+      </fieldset>
     </section>
   );
 }

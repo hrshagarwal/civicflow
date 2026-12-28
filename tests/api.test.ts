@@ -69,6 +69,7 @@ before(async () => {
 beforeEach(async () => {
   process.env.DATABASE_URL = "postgres://localhost/test";
   process.env.CREW_CODE = code;
+  process.env.ALLOW_LEGACY_CREW_CODE = "true";
   await db.exec("TRUNCATE heap_receipts,heaps,heap_limits");
 });
 after(async () => {

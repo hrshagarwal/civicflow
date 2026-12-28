@@ -30,10 +30,10 @@ export function listHeaps(city: City, since?: string) {
   if (since !== undefined) q.set("since", since);
   return send<HeapList>("/api/heaps?" + q);
 }
-export function updateHeap(id: string, changes: HeapPatch, crewCode: string) {
+export function updateHeap(id: string, changes: HeapPatch, crewCode = "") {
   return send<HeapResult>("/api/heaps/" + encodeURIComponent(id), {
     method: "PATCH",
-    headers: { "content-type": "application/json", "x-crew-code": crewCode },
+    headers: { "content-type": "application/json", ...(crewCode ? { "x-crew-code": crewCode } : {}) },
     body: JSON.stringify(changes),
   });
 }
