@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Light, high contrast: read outdoors on a cheap phone. */
+@theme {
+  --color-paper: #f2f4ef;
+  --color-card: #ffffff;
+  --color-rule: #cdd4cb;
+  --color-ink: #17201b;
+  --color-soft: #4d5a52;
+  --color-brand: #0d5c3d;
+  --color-water: #1261b5;
+  --color-note: #854a00;
+  --color-focus: #1746c7;
+  --font-sans: var(--font-mukta), system-ui, sans-serif;
+}
+
+body { background: var(--color-paper); color: var(--color-ink); font-size: 1.0625rem; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* map */
+.leaflet-container { font: inherit; background: #e4e8e0; }
+.leaflet-container:focus-visible { outline-offset: -3px; }
+.leaflet-tile-pane { filter: saturate(0.45) contrast(0.95); }
+.leaflet-bar a.leaflet-control-zoom-in, .leaflet-bar a.leaflet-control-zoom-out { width: 44px; height: 44px; line-height: 44px; color: var(--color-ink); }
+.picking .leaflet-container { cursor: crosshair; }
+
+.pin { display: grid; place-items: center; width: 44px; height: 44px; }
+.pin b { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; line-height: 1; background: #fff; color: var(--color-ink); border: 2px dashed var(--color-ink); }
+.pin-planned b { background: var(--color-brand); color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--color-brand); }
+.pin-depot b { border-radius: 6px; background: var(--color-ink); color: #fff; border: 2px solid #fff; }
+.pin-new b { background: #ffd21f; border: 3px solid var(--color-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+.leaflet-container .leaflet-control-attribution { font-size: 12px; line-height: 1.5; background: rgb(255 255 255 / 0.9); }

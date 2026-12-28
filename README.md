@@ -3,7 +3,8 @@
 Clear the right garbage heap first. CivicFlow ranks reported heaps and plans which ones a single vehicle should clear
 in a shift, for Kanpur and Saharanpur.
 
-**Status:** the ranking and route planner are working and tested. The app screens are being built.
+**Status:** first working version. Reports are saved only on the device that made them, and the heaps shown at first
+are labelled sample data. New to the project? Start with [docs/CONTEXT.md](docs/CONTEXT.md).
 
 ## How it works
 
@@ -13,12 +14,13 @@ in a shift, for Kanpur and Saharanpur.
    highest-scoring trip that fits the distance limit and the vehicle's capacity.
 3. **Explain.** Each skipped heap comes with a reason, and what including it would cost.
 
-## Run the tests
+## Run it
 
 Needs Node.js 22.6 or newer.
 
 ```bash
 npm ci
+npm run dev   # http://localhost:3000
 npm test
 ```
 
