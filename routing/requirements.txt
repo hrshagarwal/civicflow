@@ -1,0 +1,9 @@
+osmnx>=1.9
+networkx>=3.2
+geopandas>=0.14
+shapely>=2.0
+numpy>=1.26
+pyproj>=3.6
+requests>=2.31
+rasterio>=1.4   # only for city_graph.py --check
+scipy>=1.11     # only for city_graph.py --check
