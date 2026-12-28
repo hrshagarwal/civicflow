@@ -5,7 +5,9 @@ import { demoHeaps, mergeReport, WEIGHTS, type City, type Heap, type Plan, type 
 /** What the photo check said when a heap was cleared. None of these is proof. */
 export type AfterCheck = "none" | "seen" | "unchecked" | "no-photo";
 /** `at` is when `days` was counted, so the age keeps growing. Demo heaps have none and stay fixed. */
-export type Saved = Heap & { at?: number; before?: string; cleared?: boolean; clearedAt?: number; after?: string; check?: AfterCheck };
+export type Saved = Heap & { at?: number; before?: string; cleared?: boolean; clearedAt?: number; after?: string; check?: AfterCheck;
+  from?: "server" | "queued"; // shared with the team, or waiting to be sent
+  shareId?: string }; // reused if sharing is tried again, so the server counts it once
 export type NewHeap = Pick<Saved, "lat" | "lng" | "size" | "days" | "water" | "before">;
 
 export const CITIES = ["kanpur", "saharanpur"] as const;
@@ -84,6 +86,11 @@ export function compare(best: Plan, rule: Plan) {
   const points = best.points - rule.points, km = (rule.metres - best.metres) / 1000;
   return { kind: points > 0 ? "more" : km >= 0.05 ? "shorter" : "tie", points, km } as const;
 }
+
+/** Score at which a heap counts as high or medium priority. Shown to the user in the points panel. */
+export const PRIORITY = { high: 60, medium: 35 };
+export type Level = "high" | "medium" | "low";
+export const level = (score: number): Level => (score >= PRIORITY.high ? "high" : score >= PRIORITY.medium ? "medium" : "low");
 
 export const REASONS = Object.keys(WEIGHTS) as Reason[];
 

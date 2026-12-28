@@ -60,8 +60,9 @@ Open each source and check the number before using it.
 
 ## What is left for Round 1
 
-- [ ] Final app checks, then match the colours to the deck and video
-- [ ] Connect the app to the shared reports server and a hosted database (today reports stay on each device)
+- [x] App screens, in the cream and navy style the deck and video will share
+- [x] Shared reports, so a supervisor sees reports from every phone
+- [ ] Try the camera, GPS and patrol mode on a real phone
 - [ ] 2–3 page abstract, saved as `docs/abstract.pdf`
 - [ ] Live link
 - [ ] Slides and a 2:30 demo video

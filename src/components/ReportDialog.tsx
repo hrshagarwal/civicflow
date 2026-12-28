@@ -13,7 +13,7 @@ import PhotoCheck, { type Checked } from "./PhotoCheck";
 const CityMap = dynamic(() => import("./CityMap"), { ssr: false });
 type Place = { p: LatLng; accuracy?: number } | { error: "gpsDenied" | "gpsFailed" | "locating" } | { outside: number };
 
-export default function ReportDialog({ city, t, onClose, onSave }: { city: City; t: Strings; onClose: () => void; onSave: (h: NewHeap) => void }) {
+export default function ReportDialog({ city, t, notice, onClose, onSave }: { city: City; t: Strings; notice: string; onClose: () => void; onSave: (h: NewHeap) => void }) {
   const [shown, setShown] = useState(false); // the map needs an open dialog to measure itself
   const [photo, setPhoto] = useState<Checked | null>(null);
   const [sure, setSure] = useState(false);
@@ -85,7 +85,7 @@ export default function ReportDialog({ city, t, onClose, onSave }: { city: City;
         </div>
         <p className="mt-2 hidden text-sm text-soft lg:block">{t.keyboardPick}</p>
       </section>
-      <p className="text-sm text-soft">{t.deviceOnly}</p>
+      <p className="text-sm text-soft">{notice}</p>
     </Modal>
   );
 }

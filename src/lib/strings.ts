@@ -1,13 +1,15 @@
 // Every string on the CivicFlow screen, in simple Hindi (default) and English.
 
-import type { AfterCheck, CityKey } from "./heaps";
+import type { AfterCheck, CityKey, Level } from "./heaps";
 import type { Reason, Skip } from "./planner";
+import type { EditError, Mode } from "./team";
 
 export type Lang = "hi" | "en";
 const s = (n: number) => (n === 1 ? "" : "s");
 
 const en = {
-  tagline: "Which garbage heap to clear first",
+  tagline: "Which heap to clear first",
+  explain: "Ranked by need, with a route for one shift.",
   switchTo: "हिन्दी",
   cityLabel: "City",
   cities: { kanpur: "Kanpur", saharanpur: "Saharanpur" } as Record<CityKey, string>,
@@ -16,7 +18,7 @@ const en = {
   loadFailed: "The street map did not load. Check your internet connection.",
   retry: "Try again",
   demo: "Demo data",
-  demoNote: (n: number) => `${n} heap${s(n)} here ${n === 1 ? "is a sample, not a real report" : "are samples, not real reports"}.`,
+  demoNote: (n: number) => `${n} sample${s(n)}, not real`,
   demoClear: "Remove demo data",
   demoCleared: "Demo data removed.",
   demoLoad: "Load demo heaps",
@@ -85,6 +87,11 @@ const en = {
   howNote:
     "Distance follows OpenStreetMap streets and includes the return to the start. One-way rules, traffic and unloading trips are not counted.",
 
+  tiles: { open: ["Open heaps", "Open"], plan: ["In today's plan", "Plan"], water: ["With standing water", "Water"], km: ["Planned km", "km"], load: ["Load of capacity, m³", "m³"] } as Record<"open" | "plan" | "water" | "km" | "load", [string, string]>,
+  tilesTitle: "Today in numbers",
+  levels: { high: "High", medium: "Medium", low: "Low" } as Record<Level, string>,
+  levelsNote: (high: number, medium: number) => `High priority means ${high} points or more, medium ${medium} to ${high - 1}, low below ${medium}. We chose these limits too.`,
+
   listTitle: "Heaps to clear",
   listNote: "Highest priority first",
   open: (n: number) => `${n} open`,
@@ -113,6 +120,34 @@ const en = {
   undo: "Undo",
   deviceOnly: "Reports and photos are saved only on this device. Nobody else can see them yet.",
   saveFailed: "This browser could not save the change. It will be lost when you close the page.",
+
+  status: { checking: "Checking for a team list…", device: "Only on this device", shared: "Shared with your team", offline: "Team list not reachable" } as Record<Mode, string>,
+  sharedNote: "Real reports are shared: anyone who opens this app can see them. Photos and demo heaps stay on this device.",
+  offlineNote: "The team list cannot be reached, so what you see may be old. New reports wait on this device and are sent later. Photos stay on this device.",
+  waiting: "Waiting to send",
+  localOnly: "Only on this device",
+  sharedSaved: (rank: number, n: number) => `Shared with your team. Priority ${rank} of ${n}.`,
+  sharedMerged: (n: number) => `This heap was already on the team list, so your report was added to it. Reported ${n} times.`,
+  queuedSaved: "Saved here and waiting to send. It will go when the team list can be reached.",
+  refused: "The team list did not accept this report, so it is saved only on this device. The place may be too far from the centre.",
+  shareAsk: (n: number) => `${n} report${s(n)} ${n === 1 ? "is" : "are"} saved only on this device.`,
+  shareGo: "Share with your team",
+  shareDone: (n: number, left: number) => `${n} report${s(n)} shared or waiting to send.` + (left ? ` ${left} not accepted and kept on this device.` : ""),
+  noDelete: "Shared heaps cannot be deleted, only marked cleared.",
+  clearShared: "This clears the heap for the whole team and cannot be undone. The photo stays on this device.",
+  teamCleared: "Cleared for the whole team.",
+  editDone: "Changed for the whole team.",
+  crewTitle: "Crew code",
+  crewWhy: "Only the crew can change a shared heap. Enter the code your supervisor gave you.",
+  crewLabel: "Crew code",
+  crewGo: "Continue",
+  crewNote: "The code is not saved. You will be asked again after the page is closed.",
+  editErrors: {
+    forbidden: "The code was not accepted. Check it and try again, or ask your supervisor.",
+    gone: "Someone has already cleared this heap. The list is being updated.",
+    busy: "Too many tries. Wait a minute, then try again.",
+    offline: "The team list could not be reached, so nothing was changed. Try again when you are connected.",
+  } as Record<EditError, string>,
 
   report: "Report a heap",
   photoStep: "Photo",
@@ -208,7 +243,8 @@ const en = {
 export type Strings = typeof en;
 
 const hi: Strings = {
-  tagline: "पहले कौन सा कूड़े का ढेर उठाएँ",
+  tagline: "पहले कौन सा ढेर उठाएँ",
+  explain: "ज़रूरत के हिसाब से क्रम और एक पाली का रास्ता।",
   switchTo: "English",
   cityLabel: "शहर",
   cities: { kanpur: "कानपुर", saharanpur: "सहारनपुर" },
@@ -217,7 +253,7 @@ const hi: Strings = {
   loadFailed: "सड़कों का नक्शा नहीं खुला। इंटरनेट देख लें।",
   retry: "फिर कोशिश करें",
   demo: "नमूना डेटा",
-  demoNote: (n) => (n === 1 ? "यहाँ 1 ढेर सिर्फ़ नमूना है, असली रिपोर्ट नहीं।" : `यहाँ ${n} ढेर सिर्फ़ नमूने हैं, असली रिपोर्ट नहीं।`),
+  demoNote: (n) => `${n} नमूने, असली नहीं`,
   demoClear: "नमूना डेटा हटाएँ",
   demoCleared: "नमूना डेटा हटा दिया गया।",
   demoLoad: "नमूना ढेर दिखाएँ",
@@ -285,6 +321,11 @@ const hi: Strings = {
   weightsReset: "शुरू वाले अंक वापस लाएँ",
   howNote: "दूरी OpenStreetMap की सड़कों से नापी गई है और लौटना भी शामिल है। एक-तरफ़ा सड़क, ट्रैफ़िक और बीच में गाड़ी खाली करने के चक्कर नहीं गिने गए।",
 
+  tiles: { open: ["बाकी ढेर", "बाकी"], plan: ["आज की योजना में", "योजना"], water: ["जहाँ पानी जमा है", "पानी"], km: ["योजना के किमी", "किमी"], load: ["गाड़ी का भार, घन मीटर", "भार"] },
+  tilesTitle: "आज के आँकड़े",
+  levels: { high: "ज़्यादा ज़रूरी", medium: "ज़रूरी", low: "कम ज़रूरी" },
+  levelsNote: (high, medium) => `${high} या ज़्यादा अंक: ज़्यादा ज़रूरी। ${medium} से ${high - 1}: ज़रूरी। ${medium} से कम: कम ज़रूरी। ये सीमाएँ भी हमने तय की हैं।`,
+
   listTitle: "उठाने वाले ढेर",
   listNote: "सबसे ज़रूरी सबसे ऊपर",
   open: (n) => `${n} बाकी`,
@@ -313,6 +354,34 @@ const hi: Strings = {
   undo: "वापस लाएँ",
   deviceOnly: "रिपोर्ट और फ़ोटो सिर्फ़ इसी फ़ोन या कंप्यूटर में रहती हैं। अभी कोई और इन्हें नहीं देख सकता।",
   saveFailed: "यह बदलाव सेव नहीं हो पाया। पेज बंद करने पर मिट जाएगा।",
+
+  status: { checking: "टीम की सूची देखी जा रही है…", device: "सिर्फ़ इसी फ़ोन या कंप्यूटर में", shared: "टीम के साथ साझा", offline: "टीम की सूची नहीं मिल रही" },
+  sharedNote: "असली रिपोर्ट साझा होती हैं: जो भी यह ऐप खोलेगा, उन्हें देख सकता है। फ़ोटो और नमूना ढेर इसी फ़ोन या कंप्यूटर में रहते हैं।",
+  offlineNote: "टीम की सूची नहीं मिल रही, इसलिए दिख रही जानकारी पुरानी हो सकती है। नई रिपोर्ट यहीं रुकेंगी और बाद में भेजी जाएँगी। फ़ोटो यहीं रहती हैं।",
+  waiting: "भेजना बाकी है",
+  localOnly: "सिर्फ़ यहीं सेव है",
+  sharedSaved: (rank, n) => `टीम के साथ साझा हो गया। ${n} में से ${rank} नंबर पर है।`,
+  sharedMerged: (n) => `यह ढेर टीम की सूची में पहले से था, आपकी रिपोर्ट उसी में जोड़ दी गई। कुल ${n} बार बताया गया।`,
+  queuedSaved: "यहाँ सेव हो गया, भेजना बाकी है। टीम की सूची मिलते ही भेज दिया जाएगा।",
+  refused: "टीम की सूची ने यह रिपोर्ट नहीं ली, इसलिए यह सिर्फ़ यहीं सेव है। शायद जगह बीच से बहुत दूर है।",
+  shareAsk: (n) => `${n} रिपोर्ट सिर्फ़ इसी फ़ोन या कंप्यूटर में सेव हैं।`,
+  shareGo: "टीम के साथ साझा करें",
+  shareDone: (n, left) => `${n} रिपोर्ट साझा हो गईं या भेजी जाने वाली हैं।` + (left ? ` ${left} नहीं ली गईं, वे यहीं सेव हैं।` : ""),
+  noDelete: "साझा ढेर हटाया नहीं जा सकता, सिर्फ़ साफ़ दर्ज किया जा सकता है।",
+  clearShared: "यह ढेर पूरी टीम के लिए साफ़ दर्ज होगा और वापस नहीं आएगा। फ़ोटो यहीं रहेगी।",
+  teamCleared: "पूरी टीम के लिए साफ़ दर्ज हो गया।",
+  editDone: "पूरी टीम के लिए बदल दिया गया।",
+  crewTitle: "टीम का कोड",
+  crewWhy: "साझा ढेर को सिर्फ़ सफ़ाई टीम बदल सकती है। सुपरवाइज़र का दिया हुआ कोड डालें।",
+  crewLabel: "टीम का कोड",
+  crewGo: "आगे बढ़ें",
+  crewNote: "कोड सेव नहीं होता। पेज बंद करने के बाद फिर से पूछा जाएगा।",
+  editErrors: {
+    forbidden: "यह कोड नहीं चला। देखकर दोबारा डालें या सुपरवाइज़र से पूछें।",
+    gone: "यह ढेर कोई और पहले ही साफ़ दर्ज कर चुका है। सूची बदली जा रही है।",
+    busy: "बहुत बार कोशिश हुई। एक मिनट रुककर फिर कोशिश करें।",
+    offline: "टीम की सूची नहीं मिली, इसलिए कुछ नहीं बदला। इंटरनेट आने पर फिर कोशिश करें।",
+  },
 
   report: "कूड़े का ढेर बताएँ",
   photoStep: "फ़ोटो",

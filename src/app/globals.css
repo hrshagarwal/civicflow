@@ -2,14 +2,18 @@
 
 /* Light, high contrast: read outdoors on a cheap phone. */
 @theme {
-  --color-paper: #f2f4ef;
+  --color-paper: #fbf8f3;
   --color-card: #ffffff;
-  --color-rule: #cdd4cb;
-  --color-ink: #17201b;
-  --color-soft: #4d5a52;
-  --color-brand: #0d5c3d;
-  --color-water: #1261b5;
-  --color-note: #854a00;
+  --color-rule: #e3dacb;
+  --color-ink: #16171c;
+  --color-soft: #5b5449;
+  --color-brand: #172e6e;
+  --color-tint: #e9edf8; /* selected row, icon tiles */
+  --color-water: #0a7f92; /* teal, so drains do not read as the navy route */
+  --color-note: #8a4300; /* warnings and medium priority */
+  --color-note-tint: #fff0dc;
+  --color-high: #b01e17;
+  --color-high-tint: #fdeae7;
   --color-focus: #1746c7;
   --font-sans: var(--font-mukta), system-ui, sans-serif;
 }
@@ -18,7 +22,7 @@ body { background: var(--color-paper); color: var(--color-ink); font-size: 1.062
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 
 /* map */
-.leaflet-container { font: inherit; background: #e4e8e0; }
+.leaflet-container { font: inherit; background: #ece7dd; }
 .leaflet-container:focus-visible { outline-offset: -3px; }
 .leaflet-tile-pane { filter: saturate(0.45) contrast(0.95); }
 .leaflet-bar a.leaflet-control-zoom-in, .leaflet-bar a.leaflet-control-zoom-out { width: 44px; height: 44px; line-height: 44px; color: var(--color-ink); }

@@ -69,15 +69,15 @@ export default function CityMap({ city, t, heaps = [], planned, line, depot, sel
       <ZoomControl key={t.zoomIn} position="bottomleft" zoomInTitle={t.zoomIn} zoomOutTitle={t.zoomOut} />
       <Follow to={pin ?? (chosen && [chosen.lat, chosen.lng])} />
       {picking && onPick && <Pick onPick={onPick} />}
-      <Rectangle bounds={bounds} pathOptions={{ color: "#17201b", weight: 2, dashArray: "2 6", fill: false, interactive: false }} />
-      <Polyline positions={city.waterways} pathOptions={{ color: "#1261b5", weight: 5, dashArray: "8 6", interactive: false }} />
+      <Rectangle bounds={bounds} pathOptions={{ color: "#16171c", weight: 2, dashArray: "2 6", fill: false, interactive: false }} />
+      <Polyline positions={city.waterways} pathOptions={{ color: "#0a7f92", weight: 4, dashArray: "3 7", interactive: false }} />
       {line && line.length > 1 && (
         <>
           <Polyline positions={line} pathOptions={{ color: "#ffffff", weight: 10, interactive: false }} />
-          <Polyline positions={line} pathOptions={{ color: "#0d5c3d", weight: 5, interactive: false }} />
+          <Polyline positions={line} pathOptions={{ color: "#172e6e", weight: 6, interactive: false }} />
         </>
       )}
-      {chosen && <CircleMarker center={[chosen.lat, chosen.lng]} radius={21} pathOptions={{ color: "#17201b", weight: 4, fill: false, interactive: false }} />}
+      {chosen && <CircleMarker center={[chosen.lat, chosen.lng]} radius={21} pathOptions={{ color: "#16171c", weight: 4, fill: false, interactive: false }} />}
       {heaps.map((h, i) => {
         const stop = planned?.get(h.id);
         const label = `${t.heap(i + 1)}, ${t.score} ${h.score}/100, ${stop ? t.stopNo(stop) : t.notInPlan}`;

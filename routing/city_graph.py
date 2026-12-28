@@ -148,7 +148,8 @@ def check(dem, r_m=500, trials=2000):
 def landmarks(centre, radius):
     """Named places people use for directions, since most lanes have no name in OSM."""
     lat, lon = centre
-    q = ''.join(f'nwr[name][{k}](around:{radius},{lat},{lon});' for k in ('amenity', 'shop', 'railway', 'leisure', 'tourism', 'office'))
+    q = ''.join(f'nwr[name][{k}](around:{radius},{lat},{lon});'
+                for k in ('amenity', 'shop', 'railway~"^(station|halt)$"', 'leisure', 'tourism', 'office'))
     return [[round(a, 6), round(b, 6), t.get('name:en') or t['name'], t.get('amenity', '')] for a, b, t in overpass(f'[out:json][timeout:120];({q});out center;')]
 
 

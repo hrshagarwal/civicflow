@@ -122,7 +122,7 @@ test("reject malformed fields, invalid queries and distant coordinates", async (
     { name: "x" },
     { clientId: "" },
     { city: "elsewhere" },
-    { lat: 26.466 },
+    { lat: 26.468 },
     { lng: "80" },
   ])
     assert.equal((await post(bad)).status, 400);

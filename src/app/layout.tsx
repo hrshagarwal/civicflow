@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: "Report garbage heaps from a phone photo, see which to clear first, and plan the best route for one shift. In Hindi and English.",
 };
 
-export const viewport: Viewport = { themeColor: "#0d5c3d" };
+export const viewport: Viewport = { themeColor: "#172e6e" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { compare, navUrl, normalise, REASONS } from "@/lib/heaps";
+import { compare, navUrl, normalise, PRIORITY, REASONS } from "@/lib/heaps";
 import { LOAD_M3, MAX_STOPS, WEIGHTS, type planShift, type Scored, type Weights } from "@/lib/planner";
 import type { Strings } from "@/lib/strings";
 import { Near } from "./HeapList";
@@ -84,7 +84,7 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
           <p className="mt-3 text-sm">
             <span className="text-soft">{t.nextStop}: </span>{t.heap(rankOf(next))} · <Near t={t} name={next.near} />
           </p>
-          <a href={navUrl(next)} target="_blank" rel="noopener noreferrer" className="mb-3 mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2 font-bold text-white hover:opacity-90">
+          <a href={navUrl(next)} target="_blank" rel="noopener noreferrer" className="mb-3 mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 font-bold text-white hover:opacity-90">
             {t.openMaps} <Icon name="go" /> <span className="sr-only">({t.newTab})</span>
           </a>
         </>
@@ -110,7 +110,8 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
         ))}
         {allZero && <p role="status" className="mb-2 text-note">{t.weightsZero}</p>}
         <button onClick={() => onWeights(WEIGHTS)} className="min-h-11 rounded-xl border border-rule px-3 font-semibold">{t.weightsReset}</button>
-        <p className="mt-3 text-soft">{t.howNote} {t.loadNote(LOAD_M3)}</p>
+        <p className="mt-3">{t.levelsNote(PRIORITY.high, PRIORITY.medium)}</p>
+        <p className="mt-2 text-soft">{t.howNote} {t.loadNote(LOAD_M3)}</p>
       </Fold>
     </section>
   );
@@ -136,5 +137,5 @@ const Fold = ({ title, children }: { title: string; children: React.ReactNode })
 );
 
 export const DemoTag = ({ t }: { t: Strings }) => (
-  <span className="whitespace-nowrap rounded border border-note px-1.5 py-0.5 text-sm font-normal leading-tight text-note">{t.demo}</span>
+  <span className="whitespace-nowrap rounded-full border border-rule bg-paper px-2 py-0.5 text-sm font-normal leading-tight text-soft">{t.demo}</span>
 );

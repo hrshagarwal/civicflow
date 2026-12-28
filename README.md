@@ -3,8 +3,8 @@
 Clear the right garbage heap first. CivicFlow ranks reported heaps and plans which ones a single vehicle should clear
 in a shift, for Kanpur and Saharanpur.
 
-**Status:** first working version. Reports are saved only on the device that made them, and the heaps shown at first
-are labelled sample data. New to the project? Start with [docs/CONTEXT.md](docs/CONTEXT.md).
+**Status:** first working version. Reports are shared through a Postgres database when one is set up
+([docs/API.md](docs/API.md)), and otherwise stay on the device. The heaps shown at first are labelled sample data. New to the project? Start with [docs/CONTEXT.md](docs/CONTEXT.md).
 
 ## How it works
 

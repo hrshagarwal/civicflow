@@ -30,7 +30,7 @@ export default function ClearedList({ t, lang, heaps, onBack, onRemove }: Props)
             <p className="mt-1 text-sm">{t.checks[h.check ?? "no-photo"]}</p>
             <p className="flex flex-wrap items-center gap-2 text-sm text-soft">{h.clearedAt && date.format(h.clearedAt)}{h.demo && <DemoTag t={t} />}</p>
             <div className="mt-2 flex flex-wrap gap-2 text-sm font-semibold">
-              <button onClick={() => onBack(h)} className="min-h-11 rounded-xl border border-rule px-3">{t.putBack}</button>
+              {h.from !== "server" && <button onClick={() => onBack(h)} className="min-h-11 rounded-xl border border-rule px-3">{t.putBack}</button>}
               <button onClick={() => onRemove(h)} className="flex min-h-11 items-center gap-2 rounded-xl border border-rule px-3 text-soft"><Icon name="trash" />{t.remove}</button>
             </div>
           </li>
