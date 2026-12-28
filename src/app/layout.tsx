@@ -12,11 +12,11 @@ export const metadata: Metadata = {
   description: "Report garbage heaps from a phone photo, see which to clear first, and plan the best route for one shift. In Hindi and English.",
 };
 
-export const viewport: Viewport = { themeColor: "#0d5c3d" };
+export const viewport: Viewport = { themeColor: "#F5F0E9" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="hi" className={mukta.variable}>
+    <html lang="en" className={mukta.variable}>
       <body>{children}</body>
     </html>
   );

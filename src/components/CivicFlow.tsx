@@ -18,7 +18,7 @@ const LANG = "civicflow:lang";
 type Note = { text: (t: Strings) => string; undo?: Saved[] };
 
 export default function CivicFlow() {
-  const [lang, setLang] = useState<Lang>("hi");
+  const [lang, setLang] = useState<Lang>("en");
   const [key, setKey] = useState<CityKey | null>(null);
   const [city, setCity] = useState<City | null>(null);
   const [failed, setFailed] = useState(false);
@@ -37,9 +37,10 @@ export default function CivicFlow() {
   const [trouble, setTrouble] = useState<"saveFailed" | "photosDropped" | null>(null);
   const mapBox = useRef<HTMLDivElement>(null), listTitle = useRef<HTMLHeadingElement>(null);
   const t = STRINGS[lang];
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   useEffect(() => {
-    if (read<Lang>(LANG) === "en") setLang("en");
+    if (read<Lang>(LANG) === "hi") setLang("hi");
     setWeights(loadWeights());
     const q = new URLSearchParams(window.location.search).get("city") as CityKey;
     setKey(CITIES.includes(q) ? q : "kanpur");
@@ -136,7 +137,7 @@ export default function CivicFlow() {
 
   return (
     <div lang={lang} className="mx-auto max-w-[1500px] pb-28 lg:pb-6">
-      <header className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 lg:px-6">
+      <header className="portal-header flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 lg:px-6">
         <div className="min-w-0 flex-1">
           <h1 lang="en" className="text-xl font-extrabold sm:text-2xl">CIVIC<span className="text-brand">FLOW</span></h1>
           <p className="text-sm text-soft">{t.tagline}</p>
@@ -152,6 +153,20 @@ export default function CivicFlow() {
         <div className="hidden gap-2 lg:order-3 lg:flex">{patrolButton}{reportButton("flex")}</div>
       </header>
 
+      <section className="portal-intro" aria-label={lang === "en" ? "Shift overview" : "शिफ्ट विवरण"}>
+        <div>
+          <div className="intro-badges"><span>UTTAR PRADESH / CIVIC TECH</span><span>{lang === "en" ? "TWO CITIES. ONE CLEANER SHIFT." : "दो शहर। एक स्वच्छ शिफ्ट।"}</span></div>
+          <h2>{lang === "en" ? <>Cleaner streets.<br /><em>Smarter shifts.</em></> : <>स्वच्छ सड़कें।<br /><em>बेहतर शिफ्ट।</em></>}</h2>
+          <p>{lang === "en" ? "Report a heap. Set the priorities. Give every trip a purpose." : "ढेर की रिपोर्ट करें। प्राथमिकता तय करें। हर यात्रा को सार्थक बनाएं।"}</p>
+          <div className="workflow-strip">{lang === "en" ? "REPORT → CONFIRM → RANK → ROUTE → CLEAR" : "रिपोर्ट → पुष्टि → प्राथमिकता → मार्ग → सफाई"}</div>
+        </div>
+        <div className="overview-stats" aria-live="polite">
+          <div><span>{lang === "en" ? "OPEN HEAPS" : "खुले ढेर"}</span><strong>{city ? String(ranked.length).padStart(2, "0") : "—"}</strong><small>{lang === "en" ? "Awaiting clearance" : "सफाई शेष"}</small></div>
+          <div><span>{lang === "en" ? "PLANNED STOPS" : "नियोजित पड़ाव"}</span><strong>{plan ? String(plan.best.stops.length).padStart(2, "0") : "—"}</strong><small>{lang === "en" ? "One vehicle · one shift" : "एक वाहन · एक शिफ्ट"}</small></div>
+          <div><span>{lang === "en" ? "ROUTE DISTANCE" : "मार्ग दूरी"}</span><strong>{plan ? (plan.best.metres / 1000).toFixed(1) : "—"}<sub> km</sub></strong><small>{lang === "en" ? "Return to depot included" : "वापसी सहित"}</small></div>
+        </div>
+      </section>
+
       {demos > 0 && (
         <div className="mx-4 mb-3 flex flex-wrap items-center gap-x-3 rounded-xl border border-note/50 bg-card px-3 py-1 text-sm lg:mx-6">
           <DemoTag t={t} /><span className="min-w-0 py-1">{t.demoNote(demos)}</span>
@@ -162,8 +177,9 @@ export default function CivicFlow() {
       )}
 
       <main className="grid grid-cols-1 gap-4 px-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:px-6">
-        <section aria-label={t.mapTitle} className="lg:sticky lg:top-4">
-          <div ref={mapBox} className={`relative z-0 h-[46svh] min-h-72 scroll-mt-2 overflow-hidden rounded-2xl border border-rule lg:h-[calc(100dvh-16rem)] lg:min-h-96 ${moving ? "picking" : ""}`}>
+        <section aria-label={t.mapTitle} className="map-panel lg:sticky lg:top-4">
+          <div className="map-heading"><div><span className="status-dot" />{lang === "en" ? "THE CLEARANCE MAP" : "सफाई का नक्शा"}</div><span>{key ? t.cities[key] : "…"} / {key ? t.areas[key] : "…"}</span></div>
+          <div ref={mapBox} className={`relative z-0 h-[46svh] min-h-72 scroll-mt-2 overflow-hidden rounded-2xl border border-rule lg:h-[560px] lg:min-h-96 ${moving ? "picking" : ""}`}>
             {city && plan ? (
               <CityMap city={city} t={t} heaps={ranked} planned={planned} line={plan.best.line} depot={depot!} selected={selected} onSelect={pickOnMap} picking={moving} onPick={moveDepot} onDepot={moveDepot} />
             ) : (
