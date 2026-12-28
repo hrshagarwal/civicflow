@@ -1,6 +1,6 @@
 "use client";
 
-import { compare, navUrl, normalise, REASONS } from "@/lib/heaps";
+import { compare, navUrl, normalise, PRIORITY, REASONS } from "@/lib/heaps";
 import { LOAD_M3, MAX_STOPS, WEIGHTS, type planShift, type Scored, type Weights } from "@/lib/planner";
 import type { Strings } from "@/lib/strings";
 import { Near } from "./HeapList";
@@ -30,8 +30,8 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
   );
 
   return (
-    <section aria-labelledby="plan-title" className="rounded-2xl border border-rule bg-card p-4">
-      <h2 id="plan-title" className="mb-2 flex flex-wrap items-center gap-2 text-lg font-bold">
+    <section aria-labelledby="plan-title" className="rounded-2xl bg-card p-5 shadow-card">
+      <h2 id="plan-title" className="mb-3 flex flex-wrap items-center gap-2 text-xl font-extrabold">
         {t.planTitle}
         {best.stops.some((h) => h.demo) && <DemoTag t={t} />}
       </h2>
@@ -45,25 +45,28 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
         ranked.length > 0 && <p>{t.noFit}</p>
       ) : (
         <>
-          <table className="w-full text-left tabular-nums">
+          <table className="mt-2 w-full text-left tabular-nums">
             <thead className="text-sm text-soft">
               <tr>
                 <th scope="col" className="py-1 font-normal"><span className="sr-only">{t.method}</span></th>
-                {[t.stops, t.distance, t.points].map((h) => <th key={h} scope="col" className="py-1 pl-2 text-right align-bottom font-normal">{h}</th>)}
+                {[t.stops, t.distance, t.points].map((h) => <th key={h} scope="col" className="py-1 pl-2 text-right align-bottom font-normal last:pr-3">{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {[[t.ourPlan, best] as const, ...rules].map(([name, p], i) => (
-                <tr key={name} className={`border-t border-rule ${i ? "text-sm" : "font-bold"}`}>
-                  <th scope="row" className="py-2 font-[inherit]">{name}</th>
-                  <td className="py-2 pl-2 text-right">{p.stops.length}</td>
-                  <td className="whitespace-nowrap py-2 pl-2 text-right">{t.km(p.metres / 1000)}</td>
-                  <td className="py-2 pl-2 text-right">{p.points}</td>
+                <tr key={name} className={i ? "border-t border-rule" : "bg-tint font-bold text-brand"}>
+                  <th scope="row" className={`py-3 pl-3 font-[inherit] ${i ? "" : "rounded-l-xl"}`}>
+                    {name}
+                    <span aria-hidden className={`mt-1.5 block h-2 rounded-full ${i ? "bg-soft/35" : "bg-sun"}`} style={{ width: `${(p.points / Math.max(best.points, nearest.points, priority.points, 1)) * 100}%` }} />
+                  </th>
+                  <td className="py-3 pl-2 text-right align-top">{p.stops.length}</td>
+                  <td className="whitespace-nowrap py-3 pl-2 text-right align-top">{t.km(p.metres / 1000)}</td>
+                  <td className={`py-3 pl-2 pr-3 text-right align-top font-display font-extrabold leading-none ${i ? "text-xl" : "rounded-r-xl text-3xl"}`}>{p.points}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <ul className="mt-1 space-y-1 text-sm">
+          <ul className="mt-3 space-y-1 text-sm text-soft">
             {rules.map(([name, p]) => {
               const c = compare(best, p);
               return <li key={name}>{c.kind === "more" ? t.more(name, c.points, c.km) : c.kind === "shorter" ? t.shorter(name, c.km) : t.tie(name)}</li>;
@@ -71,7 +74,7 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
           </ul>
           <p className="mt-2 text-sm">{t.load(t.m3(best.load), t.m3(capacity))}</p>
 
-          <h3 className="mt-4 text-sm text-soft">{t.order}</h3>
+          <h3 className="mt-5 font-semibold">{t.order}</h3>
           <ol className="mt-1 flex flex-wrap items-center gap-1">
             {best.stops.map((h, i) => (
               <li key={h.id} className="flex items-center gap-1">
@@ -84,7 +87,7 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
           <p className="mt-3 text-sm">
             <span className="text-soft">{t.nextStop}: </span>{t.heap(rankOf(next))} · <Near t={t} name={next.near} />
           </p>
-          <a href={navUrl(next)} target="_blank" rel="noopener noreferrer" className="mb-3 mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-ink px-4 py-2 font-bold text-white hover:opacity-90">
+          <a href={navUrl(next)} target="_blank" rel="noopener noreferrer" className="mb-3 mt-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 font-bold text-white hover:opacity-90">
             {t.openMaps} <Icon name="go" /> <span className="sr-only">({t.newTab})</span>
           </a>
         </>
@@ -110,7 +113,8 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
         ))}
         {allZero && <p role="status" className="mb-2 text-note">{t.weightsZero}</p>}
         <button onClick={() => onWeights(WEIGHTS)} className="min-h-11 rounded-xl border border-rule px-3 font-semibold">{t.weightsReset}</button>
-        <p className="mt-3 text-soft">{t.howNote} {t.loadNote(LOAD_M3)}</p>
+        <p className="mt-3">{t.levelsNote(PRIORITY.high, PRIORITY.medium)}</p>
+        <p className="mt-2 text-soft">{t.howNote} {t.loadNote(LOAD_M3)}</p>
       </Fold>
     </section>
   );
@@ -119,11 +123,11 @@ export default function ShiftPlan({ t, ranked, plan, limit, onLimit, capacity, o
 function Slider({ id, label, text, onChange, ...range }: { id: string; label: string; text: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void }) {
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="-mb-1 flex items-baseline justify-between gap-3">
         <label htmlFor={id}>{label}</label>
-        <output htmlFor={id} className="whitespace-nowrap font-bold tabular-nums">{text}</output>
+        <output htmlFor={id} className="whitespace-nowrap font-display text-lg font-extrabold">{text}</output>
       </div>
-      <input id={id} type="range" {...range} aria-valuetext={text} onChange={(e) => onChange(+e.target.value)} className="h-11 w-full cursor-pointer accent-brand" />
+      <input id={id} type="range" {...range} aria-valuetext={text} onChange={(e) => onChange(+e.target.value)} style={{ "--fill": `${((range.value - range.min) / (range.max - range.min)) * 100}%` } as React.CSSProperties} className="range h-11 w-full cursor-pointer" />
     </div>
   );
 }
@@ -136,5 +140,5 @@ const Fold = ({ title, children }: { title: string; children: React.ReactNode })
 );
 
 export const DemoTag = ({ t }: { t: Strings }) => (
-  <span className="whitespace-nowrap rounded border border-note px-1.5 py-0.5 text-sm font-normal leading-tight text-note">{t.demo}</span>
+  <span className="whitespace-nowrap rounded-full border border-rule bg-paper px-2 py-0.5 text-sm font-normal leading-tight text-soft">{t.demo}</span>
 );

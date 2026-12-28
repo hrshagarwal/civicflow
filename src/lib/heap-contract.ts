@@ -27,7 +27,7 @@ export const report = z
   })
   .refine((h) => {
     const [lat, lng] = centres[h.city];
-    return distance(h, { lat, lng }) <= 1500;
+    return distance(h, { lat, lng }) <= 1700; // reaches the corners of the 1200 m map square
   });
 const proof = z.enum(["photo-clear", "photo-still-visible", "no-photo"]);
 export const patch = z

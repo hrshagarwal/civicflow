@@ -1,6 +1,8 @@
 # Team context
 
-Read this first if you are joining the project. Last updated: 28 Dec 2026.
+Read this first if you are joining the project. Last updated: 29 Dec 2026.
+
+Live app: https://civicflow-puce-nine.vercel.app (every push to `main` goes live in a few minutes).
 
 ## What CivicFlow does
 
@@ -60,11 +62,12 @@ Open each source and check the number before using it.
 
 ## What is left for Round 1
 
-- [ ] Final app checks, then match the colours to the deck and video
-- [ ] Connect the app to the shared reports server and a hosted database (today reports stay on each device)
+- [x] App screens, in the navy, cream and marigold style the deck and video will share
+- [x] Shared reports, so a supervisor sees reports from every phone
+- [ ] Try the camera, GPS and patrol mode on a real phone
 - [ ] 2–3 page abstract, saved as `docs/abstract.pdf`
-- [ ] Live link
-- [ ] Slides and a 2:30 demo video
+- [x] Live link
+- [ ] Slides and a demo video under 3 minutes
 - [ ] Submit on Unstop by 3 PM on 31 Dec (the form closes at 6:28 PM)
 
 ## Working on the repo
@@ -77,5 +80,11 @@ npm run dev     # http://localhost:3000
 npm test
 ```
 
-Run `git pull` before you start, and commit from your own GitHub account. Keep commit messages short and about what
+Run `git pull` before you start and again just before you push. If a push is refused, pull and push again. **Never use
+`git push --force`**: it removes other people's work and takes it off the live site.
+
+The landing page goes in its own folder, `src/app/about/`, so it never clashes with the app at `/`. Reuse the colours and
+fonts from `src/app/globals.css` (`bg-deep`, `text-sun`, `font-display`).
+
+Commit from your own GitHub account. Keep commit messages short and about what
 changed.

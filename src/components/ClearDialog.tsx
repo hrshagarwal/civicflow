@@ -6,10 +6,10 @@ import type { Strings } from "@/lib/strings";
 import Modal from "./Modal";
 import PhotoCheck, { type Checked } from "./PhotoCheck";
 
-type Props = { t: Strings; title: string; onClose: () => void; onClear: (check: AfterCheck, after?: string) => void };
+type Props = { t: Strings; title: string; shared: boolean; onClose: () => void; onClear: (check: AfterCheck, after?: string) => void };
 
 /** Ask for an after-photo. No heap found clears it; a heap still seen needs a person to decide. */
-export default function ClearDialog({ t, title, onClose, onClear }: Props) {
+export default function ClearDialog({ t, title, shared, onClose, onClear }: Props) {
   const [photo, setPhoto] = useState<Checked | null>(null);
   const seen = photo?.state === "done" && photo.boxes.length > 0, failed = photo?.state === "failed";
   return (
@@ -29,7 +29,7 @@ export default function ClearDialog({ t, title, onClose, onClear }: Props) {
         t={t} say={(c) => (c.state === "busy" ? t.checking.split("…")[0] + "…" : c.state === "failed" ? t.clearFailed : c.boxes.length ? t.stillSeen : "")}
         onCheck={(c) => { setPhoto(c); if (c.state === "done" && !c.boxes.length) onClear("none", c.thumb); }}
       />
-      <p className="text-sm text-soft">{t.photoKept}</p>
+      <p className="text-sm text-soft">{shared ? t.clearShared : t.photoKept}</p>
     </Modal>
   );
 }

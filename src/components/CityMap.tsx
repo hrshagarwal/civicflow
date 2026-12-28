@@ -2,7 +2,7 @@
 
 import L from "leaflet";
 import { useEffect, useMemo } from "react";
-import { CircleMarker, MapContainer, Marker, Polyline, Rectangle, TileLayer, Tooltip, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Rectangle, TileLayer, Tooltip, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import type { LatLng } from "@/lib/heaps";
 import type { City, Scored } from "@/lib/planner";
 import type { Strings } from "@/lib/strings";
@@ -62,6 +62,11 @@ function Pick({ onPick }: { onPick: (p: LatLng) => void }) {
 
 export default function CityMap({ city, t, heaps = [], planned, line, depot, selected, onSelect, picking, onPick, onDepot, pin }: Props) {
   const bounds = useMemo(() => L.latLng(city.centre).toBounds(city.radius_m * 2), [city]);
+  // everything except the loaded area, so the eye stays on the streets we can plan for
+  const outside = useMemo((): [number, number][][] => {
+    const s = bounds.getSouth(), n = bounds.getNorth(), w = bounds.getWest(), e = bounds.getEast();
+    return [[[s - 1, w - 1], [n + 1, w - 1], [n + 1, e + 1], [s - 1, e + 1]], [[s, w], [n, w], [n, e], [s, e]]];
+  }, [bounds]);
   const still = useMemo(calm, []);
   const chosen = heaps.find((h) => h.id === selected);
 
@@ -75,6 +80,7 @@ export default function CityMap({ city, t, heaps = [], planned, line, depot, sel
       <ResetView bounds={bounds} label={t.cities.kanpur === "Kanpur" ? "↗ Reset view" : "↗ नक्शा रीसेट"} />
       <Follow to={pin ?? (chosen && [chosen.lat, chosen.lng])} />
       {picking && onPick && <Pick onPick={onPick} />}
+      <Polygon positions={outside} pathOptions={{ stroke: false, fillColor: "#f5f0e9", fillOpacity: 0.62, interactive: false }} />
       <Rectangle bounds={bounds} pathOptions={{ color: "#526271", weight: 1.5, opacity: 0.5, dashArray: "4 8", fill: false, interactive: false }} />
       <Polyline positions={city.waterways} pathOptions={{ color: "#2789b1", opacity: 0.65, weight: 3, dashArray: "8 6", interactive: false }} />
       {line && line.length > 1 && (

@@ -3,10 +3,12 @@
 import dynamic from "next/dynamic";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { addReport, CITIES, depotKey, heapsKey, inArea, loadHeaps, loadWeights, normalise, openHeaps, read, saveHeaps, write, type AfterCheck, type CityKey, type LatLng, type NewHeap, type Saved } from "@/lib/heaps";
-import { buildNet, demoHeaps, metres, planShift, rank, WEIGHTS, type City, type Weights } from "@/lib/planner";
+import { buildNet, demoHeaps, metres, planShift, rank, WEIGHTS, type City, type Scored, type Weights } from "@/lib/planner";
+import { addShot, loadShots, PROOF, shotFor, useTeam, type EditError, type Shot } from "@/lib/team";
 import { STRINGS, type Lang, type Strings } from "@/lib/strings";
 import ClearDialog from "./ClearDialog";
 import ClearedList from "./ClearedList";
+import CrewDialog from "./CrewDialog";
 import HeapList, { Near } from "./HeapList";
 import Icon from "./Icon";
 import PatrolDialog from "./PatrolDialog";
@@ -15,6 +17,7 @@ import ShiftPlan, { DemoTag } from "./ShiftPlan";
 
 const CityMap = dynamic(() => import("./CityMap"), { ssr: false });
 const LANG = "civicflow:lang";
+type Edit = (code: string) => Promise<EditError | null>;
 type Note = { text: (t: Strings) => string; undo?: Saved[] };
 
 export default function CivicFlow() {
@@ -22,7 +25,7 @@ export default function CivicFlow() {
   const [key, setKey] = useState<CityKey | null>(null);
   const [city, setCity] = useState<City | null>(null);
   const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [tries, setTries] = useState(0);
   const [heaps, setHeaps] = useState<Saved[]>([]);
   const [depot, setDepot] = useState<LatLng | null>(null);
   const [limit, setLimit] = useState(5);
@@ -32,10 +35,18 @@ export default function CivicFlow() {
   const [moving, setMoving] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [patrolling, setPatrolling] = useState(false);
-  const [clearing, setClearing] = useState<string | null>(null);
+  const [clearing, setClearing] = useState<Saved | null>(null);
+  const [asking, setAsking] = useState<{ run: Edit; error: EditError | null } | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [shots, setShots] = useState<Shot[]>([]);
   const [note, setNote] = useState<Note | null>(null);
   const [trouble, setTrouble] = useState<"saveFailed" | "photosDropped" | null>(null);
   const mapBox = useRef<HTMLDivElement>(null), listTitle = useRef<HTMLHeadingElement>(null);
+  const crew = useRef<string | null>(null); // crew code, in memory only
+  const latest = useRef<Saved[]>([]); // this device's heaps, current even after a wait for the server
+  latest.current = heaps;
+  const team = useTeam(key);
+  const { remote, queued } = team;
   const t = STRINGS[lang];
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
@@ -55,6 +66,7 @@ export default function CivicFlow() {
       .then((c: City) => {
         const d = read<LatLng>(depotKey(key));
         setHeaps(loadHeaps(c));
+        setShots(loadShots(key));
         setDepot(Array.isArray(d) && inArea(c, d) ? d : c.centre);
         setCity(c);
       })
@@ -63,19 +75,22 @@ export default function CivicFlow() {
     const sync = (e: StorageEvent) => { if (e.key === heapsKey(key)) setHeaps(read<Saved[]>(heapsKey(key)) ?? []); };
     window.addEventListener("storage", sync);
     return () => { stop.abort(); window.removeEventListener("storage", sync); };
-  }, [key, attempt]);
+  }, [key, tries]);
 
   const net = useMemo(() => city && buildNet(city), [city]);
   const share = useMemo(() => normalise(weights), [weights]);
-  const ranked = useMemo(() => (city ? rank(openHeaps(heaps), city, share) : []), [heaps, city, share]);
+  const ranked = useMemo(() => (city ? rank([...openHeaps(heaps), ...[...remote, ...queued].map((h) => ({ ...h, before: shotFor(shots, h) }))], city, share) as (Scored & Saved)[] : []), [heaps, remote, queued, shots, city, share]);
   const lazyLimit = useDeferredValue(limit), lazyCapacity = useDeferredValue(capacity);
   const plan = useMemo(() => net && depot && planShift(ranked, net, depot, lazyLimit * 1000, lazyCapacity), [ranked, net, depot, lazyLimit, lazyCapacity]);
   const planned = useMemo(() => new Map(plan?.best.stops.map((h, i) => [h.id, i + 1])), [plan]);
   const at = ranked.findIndex((h) => h.id === selected), chosen = ranked[at];
   const demos = ranked.filter((h) => h.demo).length, cleared = heaps.filter((h) => h.cleared);
+  const own = openHeaps(heaps).filter((h) => !h.demo);
+  const notice = team.mode === "shared" ? t.sharedNote : team.mode === "offline" ? t.offlineNote : t.deviceOnly;
 
   const update = (next: Saved[], message: Note | null = null) => {
     const r = saveHeaps(key!, next);
+    latest.current = r.heaps;
     setHeaps(r.heaps);
     setTrouble(!r.ok ? "saveFailed" : r.dropped ? "photosDropped" : null);
     setNote(message);
@@ -83,21 +98,76 @@ export default function CivicFlow() {
   const edit = (id: string, change: Partial<Saved>, message?: Note) => update(heaps.map((h) => (h.id === id ? { ...h, ...change } : h)), message);
   const leaveRow = () => { setSelected(null); listTitle.current?.focus({ preventScroll: true }); }; // the row with the focus is gone
   const remove = (h: { id: string }) => {
+    if (queued.some((q) => q.id === h.id)) { team.cancel(h.id); setNote({ text: (s) => s.didRemove }); return leaveRow(); }
     update(heaps.filter((x) => x.id !== h.id), { text: (s) => s.didRemove, undo: heaps.filter((x) => x.id === h.id) });
     leaveRow();
   };
-  const clear = (id: string, check: AfterCheck, after?: string) => {
-    const undo = heaps.filter((h) => h.id === id);
+  /** Change a shared heap: asks for the crew code if it is not known yet, or was refused. */
+  const attempt = async (run: Edit) => {
+    if (!crew.current) return setAsking({ run, error: null });
+    const error = await run(crew.current);
+    if (error === "forbidden") { crew.current = null; setAsking({ run, error }); }
+    else if (error) setNote({ text: (s) => s.editErrors[error] });
+  };
+  const clear = (h: Saved, check: AfterCheck, after?: string) => {
     setClearing(null);
-    edit(id, { cleared: true, clearedAt: Date.now(), check, after }, { text: (s) => (check === "none" ? s.clearedNone : s.didClear), undo });
+    const text = (s: Strings) => (h.from ? s.teamCleared : check === "none" ? s.clearedNone : s.didClear);
+    const done = { cleared: true, clearedAt: Date.now(), check, after };
+    if (!h.from) edit(h.id, done, { text, undo: heaps.filter((x) => x.id === h.id) });
+    else attempt(async (code) => {
+      const error = await team.change(h.id, { clear: true, proof: PROOF[check] }, code);
+      // keep our own record of it, with the photos, on this device
+      const { id, lat, lng, size, days, water, reports, before, from } = h;
+      if (!error) update([...latest.current.filter((x) => x.id !== id), { id, lat, lng, size, days, water, reports, before, from, ...done }], { text });
+      return error;
+    });
     leaveRow();
   };
   const undo = (back: Saved[]) => update([...heaps.filter((h) => !back.some((b) => b.id === h.id)), ...back]);
-  const save = (h: NewHeap) => {
-    const r = addReport(heaps, h), order = rank(openHeaps(r.heaps), city!, share);
-    update(r.heaps, { text: (s) => (r.merged ? s.merged(r.saved.reports!) : s.saved(order.findIndex((o) => o.id === r.saved.id) + 1, order.length)) });
-    setReporting(false);
+  const keepShot = (h: NewHeap) => { if (h.before) setShots((all) => addShot(key!, all, { lat: h.lat, lng: h.lng, src: h.before! })); };
+  const saveHere = (h: NewHeap, text?: (s: Strings) => string) => {
+    const r = addReport(latest.current, h);
+    update(r.heaps, { text: text ?? ((s) => (r.merged ? s.merged(r.saved.reports!) : s.saved(...place(r.saved.id, r.heaps)))) });
     setSelected(r.saved.id);
+  };
+  const place = (id: string, list: Saved[]): [number, number] => {
+    const order = rank(openHeaps(list), city!, share);
+    return [order.findIndex((o) => o.id === id) + 1, order.length];
+  };
+  const save = async (h: NewHeap) => {
+    setReporting(false);
+    if (team.mode === "device" || team.mode === "checking") return saveHere(h);
+    keepShot(h);
+    const r = await team.report(h);
+    if (r === "refused") return saveHere(h, (s) => s.refused);
+    if (r === "queued") return setNote({ text: (s) => s.queuedSaved });
+    const all = [...latest.current, ...team.remote.filter((x) => x.id !== r.id), r];
+    setNote({ text: (s) => (r.reports! > 1 ? s.sharedMerged(r.reports!) : s.sharedSaved(...place(r.id, all))) });
+    setSelected(r.id);
+  };
+  /** Only when the person asks: send reports made before the team list was there. */
+  const shareOwn = async () => {
+    setSharing(true);
+    const mine = own.map((h) => ({ ...h, shareId: h.shareId ?? crypto.randomUUID() }));
+    update(latest.current.map((h) => ({ ...h, shareId: mine.find((m) => m.id === h.id)?.shareId ?? h.shareId })));
+    let sent = 0;
+    for (const h of mine) {
+      if ((await team.report(h, h.shareId)) === "refused") continue;
+      sent++;
+      keepShot(h);
+      update(latest.current.filter((x) => x.id !== h.id));
+    }
+    setNote({ text: (s) => s.shareDone(sent, mine.length - sent) });
+    setSharing(false);
+  };
+  const setWater = (id: string) => {
+    const h = ranked.find((x) => x.id === id)!;
+    if (!h.from) return edit(id, { water: !h.water });
+    attempt(async (code) => {
+      const error = await team.change(id, { water: !h.water }, code);
+      if (!error) setNote({ text: (s) => s.editDone });
+      return error;
+    });
   };
   const setPriorities = (w: Weights) => {
     setWeights(w);
@@ -128,11 +198,11 @@ export default function CivicFlow() {
   };
 
   const reportButton = (cls: string) => (
-    <button onClick={() => setReporting(true)} disabled={!city} className={`min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-4 font-bold text-white hover:opacity-90 disabled:bg-rule disabled:text-ink ${cls}`}>
+    <button onClick={() => setReporting(true)} disabled={!city} className={`min-h-12 items-center justify-center gap-2 rounded-xl bg-sun px-5 font-bold text-ink border-2 border-ink shadow-[3px_3px_0_var(--color-ink)] hover:brightness-105 disabled:bg-rule ${cls}`}>
       <Icon name="camera" />{t.report}
     </button>
   );
-  const patrolButton = <button onClick={() => setPatrolling(true)} disabled={!city} className="min-h-12 rounded-xl border border-rule bg-card px-4 font-semibold hover:bg-paper">{t.patrol}</button>;
+  const patrolButton = (cls: string) => <button onClick={() => setPatrolling(true)} disabled={!city} className={`min-h-12 rounded-xl border px-4 font-semibold ${cls}`}>{t.patrol}</button>;
   const quiet = "min-h-11 rounded-xl border border-rule px-3 py-2 text-sm font-semibold hover:bg-card";
 
   return (
@@ -150,7 +220,7 @@ export default function CivicFlow() {
             </button>
           ))}
         </div>
-        <div className="hidden gap-2 lg:order-3 lg:flex">{patrolButton}{reportButton("flex")}</div>
+        <div className="hidden gap-2 lg:order-3 lg:flex">{patrolButton("border-ink bg-card text-ink hover:bg-paper")}{reportButton("flex")}</div>
       </header>
 
       <section className="portal-intro" aria-label={lang === "en" ? "Shift overview" : "शिफ्ट विवरण"}>
@@ -184,7 +254,7 @@ export default function CivicFlow() {
               <CityMap city={city} t={t} heaps={ranked} planned={planned} line={plan.best.line} depot={depot!} selected={selected} onSelect={pickOnMap} picking={moving} onPick={moveDepot} onDepot={moveDepot} />
             ) : (
               <div role="status" className="grid h-full place-content-center gap-3 p-4 text-center">
-                {failed ? <>{t.loadFailed}<button onClick={() => setAttempt(attempt + 1)} className={quiet}>{t.retry}</button></> : t.loading}
+                {failed ? <>{t.loadFailed}<button onClick={() => setTries(tries + 1)} className={quiet}>{t.retry}</button></> : t.loading}
               </div>
             )}
             {moving ? (
@@ -199,13 +269,13 @@ export default function CivicFlow() {
               </div>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <Key mark={<i className="h-4 w-4 rounded-full bg-brand" />} text={t.legendPlanned} />
             <Key mark={<i className="h-4 w-4 rounded-full border-2 border-dashed border-ink" />} text={t.legendOther} />
-            <Key mark={<i className="h-1 w-5 bg-brand" />} text={t.legendRoute} />
-            <Key mark={<i className="w-5 border-t-4 border-dashed border-water" />} text={t.legendWater} />
-            <Key mark={<i className="h-4 w-4 border-2 border-dotted border-ink" />} text={t.legendArea} />
-            <Key mark={<i className="h-4 w-4 rounded bg-ink" />} text={t.legendDepot} />
+            <Key mark={<i className="h-1.5 w-5 bg-brand" />} text={t.legendRoute} />
+            <Key mark={<i className="w-5 border-t-4 border-dotted border-water" />} text={t.legendWater} />
+            <Key mark={<i className="h-4 w-4 rounded-sm border-2 border-brand/50" />} text={t.legendArea} />
+            <Key mark={<i className="h-4 w-4 rounded border border-ink/40 bg-ink" />} text={t.legendDepot} />
             <span className="text-soft">{t.numbersNote}</span>
             <button onClick={() => { setMoving(true); toMap(); }} disabled={!city} className={quiet}>{t.moveDepot}</button>
           </div>
@@ -214,14 +284,21 @@ export default function CivicFlow() {
         <div className="flex min-w-0 flex-col gap-4">
           {plan && <ShiftPlan t={t} ranked={ranked} plan={plan} limit={limit} onLimit={setLimit} capacity={capacity} onCapacity={setCapacity} weights={weights} onWeights={setPriorities} onSelect={(id) => { setSelected(id); if (!window.matchMedia("(min-width: 1024px)").matches) toMap(); }} />}
           {city && (
-            <section aria-labelledby="list-title" className="overflow-hidden rounded-2xl border border-rule bg-card">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-2 pt-4">
-                <h2 id="list-title" ref={listTitle} tabIndex={-1} className="text-lg font-bold">{t.listTitle}</h2>
+            <section aria-labelledby="list-title" className="overflow-hidden rounded-2xl bg-card shadow-card">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-5 pb-3 pt-5">
+                <h2 id="list-title" ref={listTitle} tabIndex={-1} className="text-xl font-extrabold">{t.listTitle}</h2>
                 <p className="text-sm tabular-nums">{t.open(ranked.length)}</p>
+                <p role="status" className={`w-full text-sm font-semibold ${team.mode === "offline" ? "text-note" : "text-brand"}`}>{t.status[team.mode]}</p>
                 <p className="w-full text-sm text-soft">{t.listNote}</p>
               </div>
+              {team.mode === "shared" && own.length > 0 && (
+                <div className="mx-4 mb-3 flex flex-wrap items-center gap-x-3 rounded-xl border border-rule bg-paper px-3 py-2 text-sm">
+                  <span>{t.shareAsk(own.length)}</span>
+                  <button onClick={shareOwn} disabled={sharing} className="min-h-11 font-semibold text-brand underline underline-offset-4 disabled:text-soft">{t.shareGo}</button>
+                </div>
+              )}
               {ranked.length ? (
-                <HeapList t={t} heaps={ranked} planned={planned} selected={selected} onSelect={setSelected} onShowMap={toMap} onClear={setClearing} onWater={(id) => edit(id, { water: !heaps.find((h) => h.id === id)!.water })} onRemove={(id) => remove({ id })} />
+                <HeapList t={t} heaps={ranked} planned={planned} shared={team.mode === "shared" || team.mode === "offline"} selected={selected} onSelect={setSelected} onShowMap={toMap} onClear={(id) => setClearing(ranked.find((h) => h.id === id)!)} onWater={setWater} onRemove={(id) => remove({ id })} />
               ) : (
                 <div className="px-4 pb-4">
                   <p className="mb-3">{t.empty}</p>
@@ -229,7 +306,7 @@ export default function CivicFlow() {
                 </div>
               )}
               {cleared.length > 0 && <ClearedList t={t} lang={lang} heaps={cleared} onBack={(h) => edit(h.id, { cleared: undefined, clearedAt: undefined, check: undefined, after: undefined })} onRemove={remove} />}
-              <p className="border-t border-rule px-4 py-3 text-sm text-soft">{t.deviceOnly}</p>
+              <p className="border-t border-rule px-4 py-3 text-sm text-soft">{notice}</p>
             </section>
           )}
         </div>
@@ -249,12 +326,25 @@ export default function CivicFlow() {
             </div>
           )}
         </div>
-        <div className="pointer-events-auto flex w-full max-w-lg gap-2 rounded-2xl border border-rule bg-card p-2 shadow-lg lg:hidden">{reportButton("flex flex-1")}{patrolButton}</div>
+        <div className="pointer-events-auto flex w-full max-w-lg gap-2 rounded-2xl border border-rule bg-card p-2 shadow-lg lg:hidden">{reportButton("flex flex-1")}{patrolButton("border-brand bg-card text-brand hover:bg-paper")}</div>
       </div>
 
-      {clearing && <ClearDialog t={t} title={t.heap(ranked.findIndex((h) => h.id === clearing) + 1)} onClose={() => setClearing(null)} onClear={(check, after) => clear(clearing, check, after)} />}
+      {clearing && <ClearDialog t={t} title={t.heap(ranked.findIndex((h) => h.id === clearing.id) + 1)} shared={!!clearing.from} onClose={() => setClearing(null)} onClear={(check, after) => clear(clearing, check, after)} />}
       {patrolling && city && <PatrolDialog city={city} t={t} known={ranked.map((h) => [h.lat, h.lng])} onClose={() => setPatrolling(false)} onSave={save} />}
-      {reporting && city && <ReportDialog city={city} t={t} onClose={() => setReporting(false)} onSave={save} />}
+      {asking && (
+        <CrewDialog
+          t={t} first={asking.error} onClose={() => setAsking(null)}
+          onCode={async (code) => {
+            const error = await asking.run(code);
+            if (error === "forbidden") return error;
+            crew.current = code;
+            setAsking(null);
+            if (error) setNote({ text: (s) => s.editErrors[error] });
+            return error;
+          }}
+        />
+      )}
+      {reporting && city && <ReportDialog city={city} t={t} notice={notice} onClose={() => setReporting(false)} onSave={save} />}
     </div>
   );
 }
