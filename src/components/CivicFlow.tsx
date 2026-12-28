@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { addReport, CITIES, depotKey, heapsKey, inArea, loadHeaps, loadWeights, normalise, openHeaps, read, saveHeaps, write, type AfterCheck, type CityKey, type LatLng, type NewHeap, type Saved } from "@/lib/heaps";
 import { buildNet, demoHeaps, metres, planShift, rank, WEIGHTS, type City, type Scored, type Weights } from "@/lib/planner";
@@ -8,7 +9,8 @@ import { addShot, loadShots, PROOF, shotFor, useTeam, type EditError, type Shot 
 import { STRINGS, type Lang, type Strings } from "@/lib/strings";
 import ClearDialog from "./ClearDialog";
 import ClearedList from "./ClearedList";
-import CrewDialog from "./CrewDialog";
+import AccountPanel, { useAccount, accountRequest } from "./AccountPanel";
+import { canPlan, canClear, ROLE_LABELS, type Account } from "@/lib/roles";
 import HeapList, { Near } from "./HeapList";
 import Icon from "./Icon";
 import PatrolDialog from "./PatrolDialog";
@@ -17,10 +19,11 @@ import ShiftPlan, { DemoTag } from "./ShiftPlan";
 
 const CityMap = dynamic(() => import("./CityMap"), { ssr: false });
 const LANG = "civicflow:lang";
-type Edit = (code: string) => Promise<EditError | null>;
+type Edit = () => Promise<EditError | null>;
 type Note = { text: (t: Strings) => string; undo?: Saved[] };
 
-export default function CivicFlow() {
+export default function CivicFlow({ dashboard = false, initialUser = null }: { dashboard?: boolean; initialUser?: Account | null }) {
+  const router = useRouter();
   const [lang, setLang] = useState<Lang>("en");
   const [key, setKey] = useState<CityKey | null>(null);
   const [city, setCity] = useState<City | null>(null);
@@ -36,26 +39,47 @@ export default function CivicFlow() {
   const [reporting, setReporting] = useState(false);
   const [patrolling, setPatrolling] = useState(false);
   const [clearing, setClearing] = useState<Saved | null>(null);
-  const [asking, setAsking] = useState<{ run: Edit; error: EditError | null } | null>(null);
+  const account = useAccount(initialUser);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [settingsNote, setSettingsNote] = useState("");
   const [sharing, setSharing] = useState(false);
   const [shots, setShots] = useState<Shot[]>([]);
   const [note, setNote] = useState<Note | null>(null);
   const [trouble, setTrouble] = useState<"saveFailed" | "photosDropped" | null>(null);
   const mapBox = useRef<HTMLDivElement>(null), listTitle = useRef<HTMLHeadingElement>(null);
-  const crew = useRef<string | null>(null); // crew code, in memory only
   const latest = useRef<Saved[]>([]); // this device's heaps, current even after a wait for the server
   latest.current = heaps;
   const team = useTeam(key);
   const { remote, queued } = team;
   const t = STRINGS[lang];
+  const planning = canPlan(account.user, key ?? "kanpur");
+  const clearingAllowed = canClear(account.user, key ?? "kanpur");
+  useEffect(() => {
+    if (dashboard && account.ready && !account.user) router.replace("/?signin=1");
+  }, [dashboard, account.ready, account.user, router]);
+  useEffect(() => {
+    if (!key || !city || city.key !== key) return;
+    let live = true;
+    const load = async () => {
+      try {
+        const { settings } = await accountRequest(`/api/settings?city=${key}`);
+        if (!live || !settings) return;
+        setLimit(settings.limit); setCapacity(settings.capacity); setWeights(settings.weights); setDepot(settings.depot);
+      } catch { /* The locally stored settings remain usable when offline. */ }
+    };
+    void load();
+    const timer = planning ? undefined : setInterval(load, 20000);
+    return () => { live = false; clearInterval(timer); };
+  }, [key, planning, city]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   useEffect(() => {
     if (read<Lang>(LANG) === "hi") setLang("hi");
     setWeights(loadWeights());
     const q = new URLSearchParams(window.location.search).get("city") as CityKey;
-    setKey(CITIES.includes(q) ? q : "kanpur");
-  }, []);
+    setKey(CITIES.includes(q) ? q : initialUser?.city ?? "kanpur");
+    if (!dashboard && new URLSearchParams(window.location.search).get("signin") === "1") setAccountOpen(true);
+  }, [dashboard, initialUser?.city]);
 
   useEffect(() => {
     if (!key) return;
@@ -102,20 +126,21 @@ export default function CivicFlow() {
     update(heaps.filter((x) => x.id !== h.id), { text: (s) => s.didRemove, undo: heaps.filter((x) => x.id === h.id) });
     leaveRow();
   };
-  /** Change a shared heap: asks for the crew code if it is not known yet, or was refused. */
+  /** Shared mutations always use the authenticated, server-checked session. */
   const attempt = async (run: Edit) => {
-    if (!crew.current) return setAsking({ run, error: null });
-    const error = await run(crew.current);
-    if (error === "forbidden") { crew.current = null; setAsking({ run, error }); }
-    else if (error) setNote({ text: (s) => s.editErrors[error] });
+    if (!clearingAllowed) return setAccountOpen(true);
+    const error = await run();
+    if (error === "forbidden") { await account.refresh(); setAccountOpen(true); }
+    if (error) setNote({ text: (s) => s.editErrors[error] });
   };
   const clear = (h: Saved, check: AfterCheck, after?: string) => {
+    if (!clearingAllowed) return setAccountOpen(true);
     setClearing(null);
     const text = (s: Strings) => (h.from ? s.teamCleared : check === "none" ? s.clearedNone : s.didClear);
     const done = { cleared: true, clearedAt: Date.now(), check, after };
     if (!h.from) edit(h.id, done, { text, undo: heaps.filter((x) => x.id === h.id) });
-    else attempt(async (code) => {
-      const error = await team.change(h.id, { clear: true, proof: PROOF[check] }, code);
+    else attempt(async () => {
+      const error = await team.change(h.id, { clear: true, proof: PROOF[check] });
       // keep our own record of it, with the photos, on this device
       const { id, lat, lng, size, days, water, reports, before, from } = h;
       if (!error) update([...latest.current.filter((x) => x.id !== id), { id, lat, lng, size, days, water, reports, before, from, ...done }], { text });
@@ -161,19 +186,22 @@ export default function CivicFlow() {
     setSharing(false);
   };
   const setWater = (id: string) => {
+    if (!planning) return;
     const h = ranked.find((x) => x.id === id)!;
     if (!h.from) return edit(id, { water: !h.water });
-    attempt(async (code) => {
-      const error = await team.change(id, { water: !h.water }, code);
+    attempt(async () => {
+      const error = await team.change(id, { water: !h.water });
       if (!error) setNote({ text: (s) => s.editDone });
       return error;
     });
   };
   const setPriorities = (w: Weights) => {
+    if (!planning) return;
     setWeights(w);
     if (!write("civicflow:weights", w)) setTrouble("saveFailed");
   };
   const moveDepot = (p: LatLng) => {
+    if (!planning) return;
     setMoving(false);
     if (!inArea(city!, p)) return setNote({ text: (s) => s.outside(`${s.areas[key!]}, ${s.cities[key!]}`, metres(city!.centre, p) / 1000) });
     setDepot(p);
@@ -212,6 +240,8 @@ export default function CivicFlow() {
           <h1 lang="en" className="text-xl font-extrabold sm:text-2xl">CIVIC<span className="text-brand">FLOW</span></h1>
           <p className="text-sm text-soft">{t.tagline}</p>
         </div>
+        <button onClick={() => setAccountOpen(true)} className={quiet}>{account.user ? ROLE_LABELS[account.user.role] : "Sign in"}</button>
+        {account.user && !dashboard && <button onClick={() => router.push(`/dashboard?city=${account.user?.city ?? key ?? "kanpur"}`)} className={quiet}>Dashboard</button>}
         <button onClick={switchLang} lang={lang === "hi" ? "en" : "hi"} className={`${quiet} lg:order-2`}>{t.switchTo}</button>
         <div role="group" aria-label={t.cityLabel} className="flex w-full gap-1 rounded-xl bg-card p-1 sm:w-auto lg:order-1">
           {CITIES.map((k) => (
@@ -223,7 +253,22 @@ export default function CivicFlow() {
         <div className="hidden gap-2 lg:order-3 lg:flex">{patrolButton("border-ink bg-card text-ink hover:bg-paper")}{reportButton("flex")}</div>
       </header>
 
-      <section className="portal-intro" aria-label={lang === "en" ? "Shift overview" : "शिफ्ट विवरण"}>
+      {dashboard && account.user ? <section className="portal-intro" aria-label="Dashboard overview">
+        <div>
+          <div className="intro-badges"><span>CIVICFLOW / DASHBOARD</span><span>{account.user.city ?? "BOTH CITIES"}</span></div>
+          <h2>{ROLE_LABELS[account.user.role]}<br /><em>dashboard.</em></h2>
+          <p>Welcome, {account.user.name}. {account.user.role === "admin" ? "Manage city operations, accounts and access." : account.user.role === "supervisor" ? "Review reports and publish the next shift’s settings." : account.user.role === "crew" ? "Follow your city’s route and record completed clearances." : "Report garbage heaps and follow clearance progress."}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {account.user.role === "admin" && <button onClick={() => setAccountOpen(true)} className={quiet}>Manage accounts</button>}
+            <a href="#operations" className={quiet}>{account.user.role === "resident" ? "View reports" : "Open operations"}</a>
+          </div>
+        </div>
+        <div className="overview-stats" aria-live="polite">
+          <div><span>OPEN HEAPS</span><strong>{city ? ranked.length : "—"}</strong><small>Awaiting clearance</small></div>
+          <div><span>PLANNED STOPS</span><strong>{plan ? plan.best.stops.length : "—"}</strong><small>Current city shift</small></div>
+          <div><span>CLEARED HERE</span><strong>{city ? cleared.length : "—"}</strong><small>Recorded on this device</small></div>
+        </div>
+      </section> : <section className="portal-intro" aria-label={lang === "en" ? "Shift overview" : "शिफ्ट विवरण"}>
         <div>
           <div className="intro-badges"><span>UTTAR PRADESH / CIVIC TECH</span><span>{lang === "en" ? "TWO CITIES. ONE CLEANER SHIFT." : "दो शहर। एक स्वच्छ शिफ्ट।"}</span></div>
           <h2>{lang === "en" ? <>Cleaner streets.<br /><em>Smarter shifts.</em></> : <>स्वच्छ सड़कें।<br /><em>बेहतर शिफ्ट।</em></>}</h2>
@@ -235,8 +280,17 @@ export default function CivicFlow() {
           <div><span>{lang === "en" ? "PLANNED STOPS" : "नियोजित पड़ाव"}</span><strong>{plan ? String(plan.best.stops.length).padStart(2, "0") : "—"}</strong><small>{lang === "en" ? "One vehicle · one shift" : "एक वाहन · एक शिफ्ट"}</small></div>
           <div><span>{lang === "en" ? "ROUTE DISTANCE" : "मार्ग दूरी"}</span><strong>{plan ? (plan.best.metres / 1000).toFixed(1) : "—"}<sub> km</sub></strong><small>{lang === "en" ? "Return to depot included" : "वापसी सहित"}</small></div>
         </div>
-      </section>
+      </section>}
 
+      <div className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-card px-4 py-3 text-sm lg:mx-6">
+        {account.local && <p className="w-full font-bold text-note">Local sample database · Reports and accounts are stored on this computer, not in Neon.</p>}
+        <p>{account.user ? `${account.user.name} ? ${ROLE_LABELS[account.user.role]} ? ${account.user.city ?? "Both cities"}` : "Resident view ? Report heaps and track clearance. Staff can sign in to manage a shift."}</p>
+        {planning && <button className="min-h-11 rounded-xl bg-brand px-4 font-bold text-white" onClick={async () => {
+          try { await accountRequest(`/api/settings?city=${key}`, { limit, capacity, weights, depot }, "PUT"); setSettingsNote("Shift settings published for your city crew."); }
+          catch (e) { setSettingsNote((e as Error).message); }
+        }}>Publish shift settings</button>}
+        {settingsNote && <p role="status" className="w-full">{settingsNote}</p>}
+      </div>
       {demos > 0 && (
         <div className="mx-4 mb-3 flex flex-wrap items-center gap-x-3 rounded-xl border border-note/50 bg-card px-3 py-1 text-sm lg:mx-6">
           <DemoTag t={t} /><span className="min-w-0 py-1">{t.demoNote(demos)}</span>
@@ -246,12 +300,12 @@ export default function CivicFlow() {
         </div>
       )}
 
-      <main className="grid grid-cols-1 gap-4 px-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:px-6">
+      <main id="operations" className="grid grid-cols-1 gap-4 px-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:px-6">
         <section aria-label={t.mapTitle} className="map-panel lg:sticky lg:top-4">
           <div className="map-heading"><div><span className="status-dot" />{lang === "en" ? "THE CLEARANCE MAP" : "सफाई का नक्शा"}</div><span>{key ? t.cities[key] : "…"} / {key ? t.areas[key] : "…"}</span></div>
           <div ref={mapBox} className={`relative z-0 h-[46svh] min-h-72 scroll-mt-2 overflow-hidden rounded-2xl border border-rule lg:h-[560px] lg:min-h-96 ${moving ? "picking" : ""}`}>
             {city && plan ? (
-              <CityMap city={city} t={t} heaps={ranked} planned={planned} line={plan.best.line} depot={depot!} selected={selected} onSelect={pickOnMap} picking={moving} onPick={moveDepot} onDepot={moveDepot} />
+              <CityMap city={city} t={t} heaps={ranked} planned={planned} line={plan.best.line} depot={depot!} selected={selected} onSelect={pickOnMap} picking={moving} onPick={moveDepot} onDepot={planning ? moveDepot : undefined} />
             ) : (
               <div role="status" className="grid h-full place-content-center gap-3 p-4 text-center">
                 {failed ? <>{t.loadFailed}<button onClick={() => setTries(tries + 1)} className={quiet}>{t.retry}</button></> : t.loading}
@@ -277,12 +331,12 @@ export default function CivicFlow() {
             <Key mark={<i className="h-4 w-4 rounded-sm border-2 border-brand/50" />} text={t.legendArea} />
             <Key mark={<i className="h-4 w-4 rounded border border-ink/40 bg-ink" />} text={t.legendDepot} />
             <span className="text-soft">{t.numbersNote}</span>
-            <button onClick={() => { setMoving(true); toMap(); }} disabled={!city} className={quiet}>{t.moveDepot}</button>
+            <button onClick={() => { setMoving(true); toMap(); }} disabled={!city || !planning} className={quiet}>{t.moveDepot}</button>
           </div>
         </section>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {plan && <ShiftPlan t={t} ranked={ranked} plan={plan} limit={limit} onLimit={setLimit} capacity={capacity} onCapacity={setCapacity} weights={weights} onWeights={setPriorities} onSelect={(id) => { setSelected(id); if (!window.matchMedia("(min-width: 1024px)").matches) toMap(); }} />}
+          {plan && clearingAllowed && <ShiftPlan editable={planning} t={t} ranked={ranked} plan={plan} limit={limit} onLimit={setLimit} capacity={capacity} onCapacity={setCapacity} weights={weights} onWeights={setPriorities} onSelect={(id) => { setSelected(id); if (!window.matchMedia("(min-width: 1024px)").matches) toMap(); }} />}
           {city && (
             <section aria-labelledby="list-title" className="overflow-hidden rounded-2xl bg-card shadow-card">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-5 pb-3 pt-5">
@@ -298,14 +352,14 @@ export default function CivicFlow() {
                 </div>
               )}
               {ranked.length ? (
-                <HeapList t={t} heaps={ranked} planned={planned} shared={team.mode === "shared" || team.mode === "offline"} selected={selected} onSelect={setSelected} onShowMap={toMap} onClear={(id) => setClearing(ranked.find((h) => h.id === id)!)} onWater={setWater} onRemove={(id) => remove({ id })} />
+                <HeapList canClear={clearingAllowed} canEdit={planning} t={t} heaps={ranked} planned={planned} shared={team.mode === "shared" || team.mode === "offline"} selected={selected} onSelect={setSelected} onShowMap={toMap} onClear={(id) => setClearing(ranked.find((h) => h.id === id)!)} onWater={setWater} onRemove={(id) => remove({ id })} />
               ) : (
                 <div className="px-4 pb-4">
                   <p className="mb-3">{t.empty}</p>
                   <button onClick={() => update([...heaps.filter((h) => !h.demo), ...demoHeaps(city)])} className={quiet}>{t.demoLoad}</button>
                 </div>
               )}
-              {cleared.length > 0 && <ClearedList t={t} lang={lang} heaps={cleared} onBack={(h) => edit(h.id, { cleared: undefined, clearedAt: undefined, check: undefined, after: undefined })} onRemove={remove} />}
+              {clearingAllowed && cleared.length > 0 && <ClearedList t={t} lang={lang} heaps={cleared} onBack={(h) => edit(h.id, { cleared: undefined, clearedAt: undefined, check: undefined, after: undefined })} onRemove={remove} />}
               <p className="border-t border-rule px-4 py-3 text-sm text-soft">{notice}</p>
             </section>
           )}
@@ -331,19 +385,7 @@ export default function CivicFlow() {
 
       {clearing && <ClearDialog t={t} title={t.heap(ranked.findIndex((h) => h.id === clearing.id) + 1)} shared={!!clearing.from} onClose={() => setClearing(null)} onClear={(check, after) => clear(clearing, check, after)} />}
       {patrolling && city && <PatrolDialog city={city} t={t} known={ranked.map((h) => [h.lat, h.lng])} onClose={() => setPatrolling(false)} onSave={save} />}
-      {asking && (
-        <CrewDialog
-          t={t} first={asking.error} onClose={() => setAsking(null)}
-          onCode={async (code) => {
-            const error = await asking.run(code);
-            if (error === "forbidden") return error;
-            crew.current = code;
-            setAsking(null);
-            if (error) setNote({ text: (s) => s.editErrors[error] });
-            return error;
-          }}
-        />
-      )}
+      {accountOpen && <AccountPanel user={account.user} onUser={(user) => { account.setUser(user); setMoving(false); setClearing(null); router.replace(user ? `/dashboard?city=${user.city ?? key ?? "kanpur"}` : "/"); }} onClose={() => setAccountOpen(false)} />}
       {reporting && city && <ReportDialog city={city} t={t} notice={notice} onClose={() => setReporting(false)} onSave={save} />}
     </div>
   );

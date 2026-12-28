@@ -109,7 +109,7 @@ export default function CityMap({ city, t, heaps = [], planned, line, depot, sel
           position={depot}
           icon={icon("depot", HOME, t.legendDepot)}
           title={t.legendDepot}
-          draggable
+          draggable={!!onDepot}
           zIndexOffset={-500}
           eventHandlers={{
             dragend: (e) => {

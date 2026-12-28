@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const centres = {
+export const centres = {
   kanpur: [26.452, 80.3068],
   saharanpur: [29.966, 77.548],
 } as const;

@@ -7,6 +7,8 @@ import Icon from "./Icon";
 import { DemoTag } from "./ShiftPlan";
 
 type Props = {
+  canClear: boolean;
+  canEdit: boolean;
   t: Strings;
   heaps: (Scored & Saved)[];
   planned: Map<string, number>;
@@ -34,7 +36,7 @@ export function reasons(h: Scored, t: Strings) {
   return (Object.keys(text) as Reason[]).filter((k) => k === "size" || k === "days" || (k === "water" ? h.water : h.parts[k] > 0)).sort((a, b) => h.parts[b] - h.parts[a]).map((k) => text[k]);
 }
 
-export default function HeapList({ t, heaps, planned, shared, selected, onSelect, onShowMap, onClear, onWater, onRemove }: Props) {
+export default function HeapList({ canClear, canEdit, t, heaps, planned, shared, selected, onSelect, onShowMap, onClear, onWater, onRemove }: Props) {
   const action = "flex min-h-11 items-center gap-2 rounded-xl border bg-card px-3 py-2 text-sm font-semibold";
   return (
     <ol className="divide-y divide-rule">
@@ -67,8 +69,8 @@ export default function HeapList({ t, heaps, planned, shared, selected, onSelect
             </button>
             {on && (
               <div className="flex flex-wrap gap-2 px-5 pb-4">
-                {h.from !== "queued" && <button onClick={() => onClear(h.id)} className={`${action} border-brand bg-brand! text-white`}><Icon name="check" />{t.markCleared}</button>}
-                {h.from !== "queued" && <button role="switch" aria-checked={h.water} onClick={() => onWater(h.id)} className={`${action} border-rule`}>
+                {canClear && h.from !== "queued" && <button onClick={() => onClear(h.id)} className={`${action} border-brand bg-brand! text-white`}><Icon name="check" />{t.markCleared}</button>}
+                {canEdit && h.from !== "queued" && <button role="switch" aria-checked={h.water} onClick={() => onWater(h.id)} className={`${action} border-rule`}>
                   <Icon name="drop" />{t.waterToggle}: <b>{h.water ? t.yes : t.no}</b>
                 </button>}
                 {h.from !== "server" && <button onClick={() => onRemove(h.id)} className={`${action} border-rule text-soft hover:text-ink`}><Icon name="trash" />{t.remove}</button>}

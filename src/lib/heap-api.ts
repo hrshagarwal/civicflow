@@ -1,51 +1,16 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
-import { Pool, type PoolClient } from "pg";
+import { type PoolClient } from "pg";
 import { z } from "zod";
 import { city, report, patch, distance, type City } from "./heap-contract";
 
-let pool: Pool | undefined;
-const json = (data: unknown, status = 200) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-const error = (message: string, status = 400) =>
-  json({ error: message }, status);
+import { serve } from "./database";
+import { sessionUser, sameOrigin } from "./auth";
+import { canAccessCity, canEdit } from "./roles";
+const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+const error = (message: string, status = 400) => json({ error: message }, status);
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
-async function serve(work: (db: PoolClient) => Promise<Response>) {
-  const url = process.env.DATABASE_URL;
-  if (!url) return error("not_configured", 503);
-  try {
-    if (!pool) {
-      pool = new Pool({
-        connectionString: url,
-        max: 4,
-        connectionTimeoutMillis: 6000,
-      });
-      pool.on("error", () => console.error("Idle database connection failed"));
-    }
-    const db = await pool.connect();
-    let broken = false;
-    try {
-      await db.query("BEGIN ISOLATION LEVEL READ COMMITTED");
-      const res = await work(db);
-      await db.query("COMMIT");
-      return res;
-    } catch (e) {
-      try {
-        await db.query("ROLLBACK");
-      } catch {
-        broken = true;
-      }
-      throw e;
-    } finally {
-      db.release(broken);
-    }
-  } catch (e) {
-    const { code, message } = e as { code?: string; message?: string };
-    console.error("Heap API failed", code ?? "", message ?? ""); // never log the request or connection string
-    return error("database_unavailable", 503);
-  }
-}
 async function lock(db: PoolClient, c: City) {
   // Separate statement so the next snapshot includes the previous writer's commit.
   await db.query("SELECT pg_advisory_xact_lock(417,$1::int)", [
@@ -165,18 +130,21 @@ export async function create(req: Request) {
 export async function edit(req: Request, id: string) {
   if (!process.env.DATABASE_URL) return error("not_configured", 503);
   const code = process.env.CREW_CODE;
-  if (!code || code.trim().length < 8) return error("forbidden", 403);
+  const legacy = process.env.ALLOW_LEGACY_CREW_CODE === "true";
+  if (!sameOrigin(req)) return error("forbidden", 403);
   const input = await req.json().catch(() => null);
   return serve(async (db) => {
     if (!(await allowed(db, req, "edit"))) return error("rate_limited", 429);
-    if (!timingSafeEqual(digest(code), digest(req.headers.get("x-crew-code") ?? "")))
-      return error("forbidden", 403);
+    const user = await sessionUser(db, req);
+    const crewCode = legacy && code && code.trim().length >= 8 && timingSafeEqual(digest(code), digest(req.headers.get("x-crew-code") ?? ""));
+    if (!user && !crewCode) return error("forbidden", 403);
     if (!z.uuid().safeParse(id).success) return error("invalid_id");
     const parsed = patch.safeParse(input);
     if (!parsed.success) return error("invalid_patch");
     const p = parsed.data;
     const found = await db.query("SELECT city FROM heaps WHERE id=$1", [id]);
     if (!found.rows.length) return error("not_found", 404);
+    if (!crewCode && (!canAccessCity(user!, found.rows[0].city) || !canEdit(user!, p))) return error("forbidden", 403);
     await lock(db, found.rows[0].city);
     const { rows } = await db.query(
       `UPDATE heaps SET water=coalesce($1,water),size=coalesce($2,size),

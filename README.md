@@ -1,5 +1,7 @@
 # CivicFlow
 
+Account roles and private demo account setup: [docs/ACCESS.md](docs/ACCESS.md).
+
 **Live app:** https://civicflow-puce-nine.vercel.app
 
 Clear the right garbage heap first. CivicFlow ranks reported heaps and plans which ones a single vehicle should clear

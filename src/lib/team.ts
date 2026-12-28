@@ -95,7 +95,7 @@ export function useTeam(city: CityKey | null) {
     }
   }, [city]);
 
-  const change = useCallback(async (id: string, patch: HeapPatch, code: string): Promise<EditError | null> => {
+  const change = useCallback(async (id: string, patch: HeapPatch, code = ""): Promise<EditError | null> => {
     try {
       const { heap } = await (await load()).updateHeap(id, patch, code);
       if (heap.cleared) setRemote((all) => all.filter((x) => x.id !== id)); else upsert(fromServer(heap));
