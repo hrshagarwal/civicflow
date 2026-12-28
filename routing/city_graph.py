@@ -1,5 +1,6 @@
 """Build the street graph the CivicFlow planner uses, and test whether satellite elevation can predict waterlogging.
 
+    pip install -r python-packages.txt
     python city_graph.py --area kanpur          # writes ../public/geo/kanpur_city.json (OpenStreetMap)
     python city_graph.py --check --dem <folder with N26_00_E080.tif>   # Copernicus GLO-30 elevation test
 
