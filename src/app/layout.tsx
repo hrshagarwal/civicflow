@@ -1,11 +1,13 @@
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
-import { Mukta } from "next/font/google";
+import { Anek_Devanagari, Bricolage_Grotesque, Figtree } from "next/font/google";
 import type { ReactNode } from "react";
 
-// One family for both scripts, so Hindi and English sit together evenly.
-const mukta = Mukta({ subsets: ["devanagari", "latin"], weight: ["400", "600", "800"], variable: "--font-mukta" });
+// Latin letters and numbers use the first two; the browser falls through to Anek for Hindi.
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage" });
+const body = Figtree({ subsets: ["latin"], variable: "--font-figtree" });
+const hindi = Anek_Devanagari({ subsets: ["devanagari"], variable: "--font-anek" });
 
 export const metadata: Metadata = {
   title: "CivicFlow: clear the right garbage heaps first",
@@ -16,7 +18,7 @@ export const viewport: Viewport = { themeColor: "#172e6e" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="hi" className={mukta.variable}>
+    <html lang="hi" className={`${display.variable} ${body.variable} ${hindi.variable}`}>
       <body>{children}</body>
     </html>
   );

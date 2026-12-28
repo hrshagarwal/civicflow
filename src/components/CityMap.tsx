@@ -2,7 +2,7 @@
 
 import L from "leaflet";
 import { useEffect, useMemo } from "react";
-import { CircleMarker, MapContainer, Marker, Polyline, Rectangle, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import type { LatLng } from "@/lib/heaps";
 import type { City, Scored } from "@/lib/planner";
 import type { Strings } from "@/lib/strings";
@@ -57,6 +57,11 @@ function Pick({ onPick }: { onPick: (p: LatLng) => void }) {
 
 export default function CityMap({ city, t, heaps = [], planned, line, depot, selected, onSelect, picking, onPick, onDepot, pin }: Props) {
   const bounds = useMemo(() => L.latLng(city.centre).toBounds(city.radius_m * 2), [city]);
+  // everything except the loaded area, so the eye stays on the streets we can plan for
+  const outside = useMemo((): [number, number][][] => {
+    const s = bounds.getSouth(), n = bounds.getNorth(), w = bounds.getWest(), e = bounds.getEast();
+    return [[[s - 1, w - 1], [n + 1, w - 1], [n + 1, e + 1], [s - 1, e + 1]], [[s, w], [n, w], [n, e], [s, e]]];
+  }, [bounds]);
   const still = useMemo(calm, []);
   const chosen = heaps.find((h) => h.id === selected);
 
@@ -69,15 +74,15 @@ export default function CityMap({ city, t, heaps = [], planned, line, depot, sel
       <ZoomControl key={t.zoomIn} position="bottomleft" zoomInTitle={t.zoomIn} zoomOutTitle={t.zoomOut} />
       <Follow to={pin ?? (chosen && [chosen.lat, chosen.lng])} />
       {picking && onPick && <Pick onPick={onPick} />}
-      <Rectangle bounds={bounds} pathOptions={{ color: "#16171c", weight: 2, dashArray: "2 6", fill: false, interactive: false }} />
+      <Polygon positions={outside} pathOptions={{ color: "#172e6e", opacity: 0.45, weight: 1.5, fillColor: "#fbf8f3", fillOpacity: 0.62, interactive: false }} />
       <Polyline positions={city.waterways} pathOptions={{ color: "#0a7f92", weight: 4, dashArray: "3 7", interactive: false }} />
       {line && line.length > 1 && (
         <>
-          <Polyline positions={line} pathOptions={{ color: "#ffffff", weight: 10, interactive: false }} />
+          <Polyline positions={line} pathOptions={{ color: "#ffffff", weight: 11, opacity: 0.95, interactive: false }} />
           <Polyline positions={line} pathOptions={{ color: "#172e6e", weight: 6, interactive: false }} />
         </>
       )}
-      {chosen && <CircleMarker center={[chosen.lat, chosen.lng]} radius={21} pathOptions={{ color: "#16171c", weight: 4, fill: false, interactive: false }} />}
+      {chosen && <CircleMarker center={[chosen.lat, chosen.lng]} radius={23} pathOptions={{ color: "#f6b733", weight: 6, fill: false, interactive: false }} />}
       {heaps.map((h, i) => {
         const stop = planned?.get(h.id);
         const label = `${t.heap(i + 1)}, ${t.score} ${h.score}/100, ${stop ? t.stopNo(stop) : t.notInPlan}`;

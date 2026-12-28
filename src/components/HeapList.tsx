@@ -21,6 +21,8 @@ type Props = {
 
 const CHIP: Record<Level, string> = { high: "bg-high-tint text-high", medium: "bg-note-tint text-note", low: "bg-paper text-ink border border-rule" };
 
+const BAR: Record<Level, string> = { high: "bg-high", medium: "bg-sun", low: "bg-soft/60" };
+
 /** Landmark names come from OpenStreetMap in English, so they carry their own lang. */
 export function Near({ t, name }: { t: Strings; name: string | null }) {
   return name ? <>{t.near[0]}<span lang="en">{name}</span>{t.near[1]}</> : <>{t.noLandmark}</>;
@@ -40,14 +42,14 @@ export default function HeapList({ t, heaps, planned, shared, selected, onSelect
         const on = h.id === selected, stop = planned.get(h.id);
         return (
           <li key={h.id} id={`heap-${h.id}`} className={`scroll-my-24 ${on ? "bg-tint shadow-[inset_4px_0_0_var(--color-brand)]" : ""}`}>
-            <button aria-expanded={on} onClick={() => onSelect(on ? null : h.id)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-tint/60">
+            <button aria-expanded={on} onClick={() => onSelect(on ? null : h.id)} className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-tint/60">
               <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${stop ? "bg-brand text-white" : "border-2 border-dashed border-ink"}`}>
                 <span className="sr-only">{t.heap(i + 1)}</span><span aria-hidden>{i + 1}</span>
               </span>
               {/* eslint-disable-next-line @next/next/no-img-element -- small data URL */}
               {h.before && <img src={h.before} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />}
               <span className="min-w-0 flex-1">
-                <span className="block break-words font-semibold"><Near t={t} name={h.near} /></span>
+                <span className="block break-words font-bold"><Near t={t} name={h.near} /></span>
                 <span className="block text-sm">{reasons(h, t).join(" · ")}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-soft">
                   <span className={`rounded-full px-2 py-0.5 font-semibold leading-tight ${CHIP[level(h.score)]}`}>{t.levels[level(h.score)]}</span>
@@ -58,12 +60,13 @@ export default function HeapList({ t, heaps, planned, shared, selected, onSelect
                 </span>
               </span>
               <span className="shrink-0 text-right tabular-nums">
-                <span className="sr-only">{t.score} </span><b className="text-xl">{h.score}</b><span className="text-sm text-soft">/100</span>
+                <span className="sr-only">{t.score} </span><b className="font-display text-2xl font-extrabold leading-none">{h.score}</b><span className="text-sm text-soft">/100</span>
+                <span aria-hidden className="mt-1.5 block h-1.5 w-16 overflow-hidden rounded-full bg-rule"><i className={`block h-full rounded-full ${BAR[level(h.score)]}`} style={{ width: `${h.score}%` }} /></span>
                 <Icon name="down" className={`ml-auto mt-1 text-soft ${on ? "rotate-180" : ""}`} />
               </span>
             </button>
             {on && (
-              <div className="flex flex-wrap gap-2 px-4 pb-4">
+              <div className="flex flex-wrap gap-2 px-5 pb-4">
                 {h.from !== "queued" && <button onClick={() => onClear(h.id)} className={`${action} border-brand bg-brand! text-white`}><Icon name="check" />{t.markCleared}</button>}
                 {h.from !== "queued" && <button role="switch" aria-checked={h.water} onClick={() => onWater(h.id)} className={`${action} border-rule`}>
                   <Icon name="drop" />{t.waterToggle}: <b>{h.water ? t.yes : t.no}</b>
