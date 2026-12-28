@@ -21,7 +21,7 @@ type Edit = (code: string) => Promise<EditError | null>;
 type Note = { text: (t: Strings) => string; undo?: Saved[] };
 
 export default function CivicFlow() {
-  const [lang, setLang] = useState<Lang>("hi");
+  const [lang, setLang] = useState<Lang>("en");
   const [key, setKey] = useState<CityKey | null>(null);
   const [city, setCity] = useState<City | null>(null);
   const [failed, setFailed] = useState(false);
@@ -48,9 +48,10 @@ export default function CivicFlow() {
   const team = useTeam(key);
   const { remote, queued } = team;
   const t = STRINGS[lang];
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   useEffect(() => {
-    if (read<Lang>(LANG) === "en") setLang("en");
+    if (read<Lang>(LANG) === "hi") setLang("hi");
     setWeights(loadWeights());
     const q = new URLSearchParams(window.location.search).get("city") as CityKey;
     setKey(CITIES.includes(q) ? q : "kanpur");
@@ -197,67 +198,58 @@ export default function CivicFlow() {
   };
 
   const reportButton = (cls: string) => (
-    <button onClick={() => setReporting(true)} disabled={!city} className={`min-h-12 items-center justify-center gap-2 rounded-xl bg-sun px-5 font-bold text-ink hover:brightness-105 disabled:bg-rule ${cls}`}>
+    <button onClick={() => setReporting(true)} disabled={!city} className={`min-h-12 items-center justify-center gap-2 rounded-xl bg-sun px-5 font-bold text-ink border-2 border-ink shadow-[3px_3px_0_var(--color-ink)] hover:brightness-105 disabled:bg-rule ${cls}`}>
       <Icon name="camera" />{t.report}
     </button>
   );
   const patrolButton = (cls: string) => <button onClick={() => setPatrolling(true)} disabled={!city} className={`min-h-12 rounded-xl border px-4 font-semibold ${cls}`}>{t.patrol}</button>;
   const quiet = "min-h-11 rounded-xl border border-rule px-3 py-2 text-sm font-semibold hover:bg-card";
 
-  const onBand = "min-h-11 rounded-xl border border-white/30 bg-white/10 font-semibold text-white hover:bg-white/20";
-
   return (
-    <div lang={lang} className="pb-28 lg:pb-6">
-      <div className="band text-white">
-      <div className="mx-auto max-w-[1500px] pb-14 lg:pb-16">
-      <header className="flex items-center gap-2 px-4 py-3 lg:gap-3 lg:px-6">
-        <p lang="en" className="flex flex-1 items-center gap-2.5 font-display text-xl font-extrabold tracking-tight lg:text-2xl">
-          <span aria-hidden className="hidden h-10 w-10 place-items-center rounded-xl bg-sun text-ink min-[400px]:grid"><Icon name="truck" className="h-6! w-6!" /></span>CivicFlow
-        </p>
-        <select aria-label={t.cityLabel} value={key ?? "kanpur"} onChange={(e) => switchCity(e.target.value as CityKey)} className={`${onBand} px-2 sm:px-3 [&>option]:text-ink`}>
-          {CITIES.map((k) => <option key={k} value={k}>{t.cities[k]}</option>)}
-        </select>
-        <button onClick={switchLang} lang={lang === "hi" ? "en" : "hi"} className={`${onBand} px-3 text-sm`}>{t.switchTo}</button>
-        <div className="hidden gap-3 lg:flex">{patrolButton("border-white/30 bg-white/10 text-white hover:bg-white/20")}{reportButton("flex")}</div>
+    <div lang={lang} className="mx-auto max-w-[1500px] pb-28 lg:pb-6">
+      <header className="portal-header flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 lg:px-6">
+        <div className="min-w-0 flex-1">
+          <h1 lang="en" className="text-xl font-extrabold sm:text-2xl">CIVIC<span className="text-brand">FLOW</span></h1>
+          <p className="text-sm text-soft">{t.tagline}</p>
+        </div>
+        <button onClick={switchLang} lang={lang === "hi" ? "en" : "hi"} className={`${quiet} lg:order-2`}>{t.switchTo}</button>
+        <div role="group" aria-label={t.cityLabel} className="flex w-full gap-1 rounded-xl bg-card p-1 sm:w-auto lg:order-1">
+          {CITIES.map((k) => (
+            <button key={k} aria-pressed={key === k} onClick={() => switchCity(k)} className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-4 ${key === k ? "bg-ink font-bold text-white" : "text-ink hover:bg-paper"}`}>
+              {t.cities[k]}
+            </button>
+          ))}
+        </div>
+        <div className="hidden gap-2 lg:order-3 lg:flex">{patrolButton("border-ink bg-card text-ink hover:bg-paper")}{reportButton("flex")}</div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 pt-3 lg:px-6 lg:pt-3">
+      <section className="portal-intro" aria-label={lang === "en" ? "Shift overview" : "शिफ्ट विवरण"}>
         <div>
-          <h1 className="text-[1.75rem] font-extrabold leading-tight lg:text-[2.375rem]">{t.tagline}{key && <span className="hidden text-sun sm:inline"> · {t.areas[key]}</span>}</h1>
-          <p className="mt-1 text-white/80">{t.explain}</p>
+          <div className="intro-badges"><span>UTTAR PRADESH / CIVIC TECH</span><span>{lang === "en" ? "TWO CITIES. ONE CLEANER SHIFT." : "दो शहर। एक स्वच्छ शिफ्ट।"}</span></div>
+          <h2>{lang === "en" ? <>Cleaner streets.<br /><em>Smarter shifts.</em></> : <>स्वच्छ सड़कें।<br /><em>बेहतर शिफ्ट।</em></>}</h2>
+          <p>{lang === "en" ? "Report a heap. Set the priorities. Give every trip a purpose." : "ढेर की रिपोर्ट करें। प्राथमिकता तय करें। हर यात्रा को सार्थक बनाएं।"}</p>
+          <div className="workflow-strip">{lang === "en" ? "REPORT → CONFIRM → RANK → ROUTE → CLEAR" : "रिपोर्ट → पुष्टि → प्राथमिकता → मार्ग → सफाई"}</div>
         </div>
-        {demos > 0 && (
-          <div className="flex items-center gap-2 text-sm">
-            <DemoTag t={t} /><span>{t.demoNote(demos)}</span>
-            <button aria-label={t.demoClear} onClick={() => { update(heaps.filter((h) => !h.demo), { text: (s) => s.demoCleared, undo: heaps.filter((h) => h.demo) }); setSelected(null); }} className="min-h-11 min-w-11 font-semibold text-white underline underline-offset-4">
-              {t.remove}
-            </button>
-          </div>
-        )}
-      </div>
-      </div>
-      </div>
+        <div className="overview-stats" aria-live="polite">
+          <div><span>{lang === "en" ? "OPEN HEAPS" : "खुले ढेर"}</span><strong>{city ? String(ranked.length).padStart(2, "0") : "—"}</strong><small>{lang === "en" ? "Awaiting clearance" : "सफाई शेष"}</small></div>
+          <div><span>{lang === "en" ? "PLANNED STOPS" : "नियोजित पड़ाव"}</span><strong>{plan ? String(plan.best.stops.length).padStart(2, "0") : "—"}</strong><small>{lang === "en" ? "One vehicle · one shift" : "एक वाहन · एक शिफ्ट"}</small></div>
+          <div><span>{lang === "en" ? "ROUTE DISTANCE" : "मार्ग दूरी"}</span><strong>{plan ? (plan.best.metres / 1000).toFixed(1) : "—"}<sub> km</sub></strong><small>{lang === "en" ? "Return to depot included" : "वापसी सहित"}</small></div>
+        </div>
+      </section>
 
-      <div className="mx-auto max-w-[1500px]">
-      <dl aria-label={t.tilesTitle} className="mx-4 -mt-10 mb-4 grid grid-cols-5 rounded-2xl bg-card py-1 shadow-lift lg:mx-6 lg:-mt-12 lg:mb-5 lg:divide-x lg:divide-rule lg:py-4">
-        {([
-          ["open", "list", `${ranked.length}`],
-          ["plan", "route", plan ? `${plan.best.stops.length}` : "–"],
-          ["water", "drop", `${ranked.filter((h) => h.water).length}`, "text-water", "bg-water/10 text-water"],
-          ["km", "road", plan ? (plan.best.metres / 1000).toFixed(1) : "–"],
-          ["load", "truck", plan ? `${plan.best.load.toFixed(1)}/${capacity}` : "–", "text-brand", "bg-sun/25 text-note"],
-        ] as const).map(([k, icon, value, ink = "text-brand", tile = "bg-tint text-brand"]) => (
-          <div key={k} className="flex min-w-0 flex-col-reverse items-center py-1.5 lg:relative lg:items-start lg:px-6 lg:py-0">
-            <dt className="text-sm text-soft lg:text-base"><span className="lg:hidden">{t.tiles[k][1]}</span><span className="hidden lg:inline">{t.tiles[k][0]}</span></dt>
-            <dd className={`whitespace-nowrap font-display text-xl font-extrabold leading-tight lg:text-4xl ${ink}`}>{value}</dd>
-            <span aria-hidden className={`absolute right-5 top-0 hidden h-10 w-10 place-items-center rounded-xl lg:grid ${tile}`}><Icon name={icon} /></span>
-          </div>
-        ))}
-      </dl>
+      {demos > 0 && (
+        <div className="mx-4 mb-3 flex flex-wrap items-center gap-x-3 rounded-xl border border-note/50 bg-card px-3 py-1 text-sm lg:mx-6">
+          <DemoTag t={t} /><span className="min-w-0 py-1">{t.demoNote(demos)}</span>
+          <button onClick={() => { update(heaps.filter((h) => !h.demo), { text: (s) => s.demoCleared, undo: heaps.filter((h) => h.demo) }); setSelected(null); }} className="min-h-11 font-semibold text-brand underline underline-offset-4">
+            {t.demoClear}
+          </button>
+        </div>
+      )}
 
-      <main className="grid grid-cols-1 gap-4 px-4 lg:grid-cols-[minmax(0,1fr)_460px] lg:gap-5 lg:items-start lg:px-6">
-        <section aria-label={t.mapTitle} className="lg:sticky lg:top-4">
-          <div ref={mapBox} className={`relative z-0 h-[46svh] min-h-72 scroll-mt-2 overflow-hidden rounded-2xl shadow-card lg:h-[calc(100dvh-19.5rem)] lg:min-h-[30rem] ${moving ? "picking" : ""}`}>
+      <main className="grid grid-cols-1 gap-4 px-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:px-6">
+        <section aria-label={t.mapTitle} className="map-panel lg:sticky lg:top-4">
+          <div className="map-heading"><div><span className="status-dot" />{lang === "en" ? "THE CLEARANCE MAP" : "सफाई का नक्शा"}</div><span>{key ? t.cities[key] : "…"} / {key ? t.areas[key] : "…"}</span></div>
+          <div ref={mapBox} className={`relative z-0 h-[46svh] min-h-72 scroll-mt-2 overflow-hidden rounded-2xl border border-rule lg:h-[560px] lg:min-h-96 ${moving ? "picking" : ""}`}>
             {city && plan ? (
               <CityMap city={city} t={t} heaps={ranked} planned={planned} line={plan.best.line} depot={depot!} selected={selected} onSelect={pickOnMap} picking={moving} onPick={moveDepot} onDepot={moveDepot} />
             ) : (
@@ -283,7 +275,7 @@ export default function CivicFlow() {
             <Key mark={<i className="h-1.5 w-5 bg-brand" />} text={t.legendRoute} />
             <Key mark={<i className="w-5 border-t-4 border-dotted border-water" />} text={t.legendWater} />
             <Key mark={<i className="h-4 w-4 rounded-sm border-2 border-brand/50" />} text={t.legendArea} />
-            <Key mark={<i className="h-4 w-4 rounded border border-ink/40 bg-sun" />} text={t.legendDepot} />
+            <Key mark={<i className="h-4 w-4 rounded border border-ink/40 bg-ink" />} text={t.legendDepot} />
             <span className="text-soft">{t.numbersNote}</span>
             <button onClick={() => { setMoving(true); toMap(); }} disabled={!city} className={quiet}>{t.moveDepot}</button>
           </div>
@@ -323,7 +315,6 @@ export default function CivicFlow() {
       <footer className="mt-8 border-t border-rule px-4 text-sm text-soft lg:px-6">
         <p className="py-3">{t.credit} <a href="https://www.openstreetmap.org/copyright" lang="en" className="text-brand underline underline-offset-4">OpenStreetMap contributors</a></p>
       </footer>
-      </div>
 
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex flex-col items-center gap-2 p-3 lg:p-6">
         <div role="status" className="pointer-events-auto w-full max-w-lg">

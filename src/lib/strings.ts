@@ -1,4 +1,4 @@
-// Every string on the CivicFlow screen, in simple Hindi (default) and English.
+// Every string on the CivicFlow screen, in simple Hindi and English (default).
 
 import type { AfterCheck, CityKey, Level } from "./heaps";
 import type { Reason, Skip } from "./planner";

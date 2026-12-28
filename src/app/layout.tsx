@@ -14,11 +14,11 @@ export const metadata: Metadata = {
   description: "Report garbage heaps from a phone photo, see which to clear first, and plan the best route for one shift. In Hindi and English.",
 };
 
-export const viewport: Viewport = { themeColor: "#172e6e" };
+export const viewport: Viewport = { themeColor: "#F5F0E9" };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="hi" className={`${display.variable} ${body.variable} ${hindi.variable}`}>
+    <html lang="en" className={`${display.variable} ${body.variable} ${hindi.variable}`}>
       <body>{children}</body>
     </html>
   );
