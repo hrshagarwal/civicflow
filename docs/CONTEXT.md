@@ -27,7 +27,8 @@ One line: **other tools find garbage; CivicFlow decides which heaps one vehicle 
 | `src/components/` | Screens |
 | `src/lib/strings.ts` | All Hindi and English text |
 | `routing/city_graph.py` | Builds the street data in `public/geo/` from OpenStreetMap |
-| `tests/` | Planner tests, including a brute-force comparison |
+| `src/app/api/`, `src/lib/heap-api.ts` | Shared reports server ([setup](API.md)) |
+| `tests/` | Planner tests, including a brute-force comparison, and server tests |
 
 ## Decisions so far
 
@@ -60,7 +61,7 @@ Open each source and check the number before using it.
 ## What is left for Round 1
 
 - [ ] Final app checks, then match the colours to the deck and video
-- [ ] Shared reports server, so a supervisor sees reports from every phone (today they stay on each device)
+- [ ] Connect the app to the shared reports server and a hosted database (today reports stay on each device)
 - [ ] 2–3 page abstract, saved as `docs/abstract.pdf`
 - [ ] Live link
 - [ ] Slides and a 2:30 demo video
